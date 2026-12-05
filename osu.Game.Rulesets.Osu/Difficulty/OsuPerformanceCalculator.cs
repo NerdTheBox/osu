@@ -17,6 +17,7 @@ using osu.Game.Rulesets.Osu.Scoring;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
 using osu.Game.Utils;
+using osu.Game.Rulesets.Osu.Difficulty.Preprocessing;
 
 namespace osu.Game.Rulesets.Osu.Difficulty
 {
@@ -331,8 +332,9 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 
             // Binary searching again.
             // This can't be lower than the case where every note gets max deviation bonus
-            // TODO/WARNING: HARDCODED VALUES NOT ATTACHED TO THE CONSTANTS IN OSUDIFFICULTYHITOBJECT
-            lowerBound = estimatedUnstableRate / 1.44;
+            double rhythmnessPower = OsuDifficultyHitObject.RHYTHMNESS_POWER;
+            double alternatingnessPower = OsuDifficultyHitObject.ALTERNATINGNESS_POWER;
+            lowerBound = estimatedUnstableRate / ((1 + rhythmnessPower) * (1 + alternatingnessPower) + 0.01);
             // And can't be higher than the case where no note gets any bonus. 0.01 fudge factors to account for imprecision in previous search
             upperBound = estimatedUnstableRate * 1.01;
             double observedNonGreats = 0;
@@ -343,10 +345,9 @@ namespace osu.Game.Rulesets.Osu.Difficulty
                 observedNonGreats = 0;
                 double currentURGuess = (lowerBound + upperBound) / 2;
                 observedNonGreats += rhythmlessNotes * DiffUtils.Erfc(((10 * greatHitWindow) / currentURGuess) / DiffUtils.SQRT2);
-                // TODO/WARNING: MORE HARDCODED VALUES
-                observedNonGreats += attributes.NotesAlternating * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * 1.12)) / DiffUtils.SQRT2);
-                observedNonGreats += attributes.NotesRhythm * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * 1.32)) / DiffUtils.SQRT2);
-                observedNonGreats += attributes.NotesAlternatingAndRhythm * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * 1.43)) / DiffUtils.SQRT2);
+                observedNonGreats += attributes.NotesAlternating * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * (1 + alternatingnessPower + 0.02))) / DiffUtils.SQRT2);
+                observedNonGreats += attributes.NotesRhythm * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * (1 + rhythmnessPower + 0.02))) / DiffUtils.SQRT2);
+                observedNonGreats += attributes.NotesAlternatingAndRhythm * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * (1 + alternatingnessPower) * (1 + rhythmnessPower))) / DiffUtils.SQRT2);
                 // If there are more 100s then there should be, we need to lower our UR guess
                 if (observedNonGreats > expectedNonGreats)
                 {

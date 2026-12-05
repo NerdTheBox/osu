@@ -24,6 +24,12 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
 
         public const int MIN_DELTA_TIME = 25;
 
+        
+        // How much of a boost do they give to accuracy pp
+        public const double ALTERNATINGNESS_POWER = 0.06;
+        public const double RHYTHMNESS_POWER = 0.35;
+
+
         private const float maximum_slider_radius = NORMALISED_RADIUS * 2.4f;
         private const float assumed_slider_radius = NORMALISED_RADIUS * 1.8f;
 
@@ -423,9 +429,6 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
             //TODO: AUTOCOMPLETE SPINNERS EXIST 
             //TODO: SPUNOUT EXISTS
 
-            // How much of a boost do they give to accuracy pp
-            const double ALTERNATINGNESS_POWER = 0.1;
-            const double RHYTHMNESS_POWER = 0.3;
             // How many milliseconds of difference is enough to be considered a rhythm change
             const int FULL_RHYTHM_CHANGE = 20;
 
