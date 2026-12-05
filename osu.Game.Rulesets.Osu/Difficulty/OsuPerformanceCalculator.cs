@@ -360,7 +360,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 
 
             // Convert that to accuracy pp
-            double magicScalingConstant = 55000000.0;
+            double magicScalingConstant = 52000000.0;
             double accuracyValue = magicScalingConstant / Math.Pow(estimatedUnstableRate, 3);
 
             // Nudges acc pp upwards if AR is low
