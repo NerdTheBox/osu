@@ -275,7 +275,6 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 
         private double computeAccuracyValue(ScoreInfo score, OsuDifficultyAttributes attributes)
         {
-            //TODO: https://osu.ppy.sh/beatmapsets/4428#osu/24233 3modCL stablizes at 4.8 acc pp as 100 count increases??
             if (score.Mods.Any(h => h is OsuModRelax))
                 return 0.0;
 
