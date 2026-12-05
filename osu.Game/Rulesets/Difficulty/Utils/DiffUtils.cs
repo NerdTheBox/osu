@@ -80,13 +80,38 @@ namespace osu.Game.Rulesets.Difficulty.Utils
         public static double GaussianCurve(double x, double mean, double width, double height = 1.0) => height * Math.Exp(-0.5 * (Pow(x - mean, 2) / Pow(width, 2)));
 
         /// <summary>
+        /// Calculates the binomial distribution (https://en.wikipedia.org/wiki/Binomial_distribution).
+        /// </summary>
+        /// <param name="successes">Maximum number of successes</param>
+        /// <param name="trials">Number of trials</param>
+        /// <param name="probSuccess">Probability of each trial being a success</param>
+        /// <returns>The cumulative probability of seeing exactly "successes" successes</returns>
+        public static double BinomialDist(int successes, int trials, double probSuccess) 
+        {
+            if (successes < 0) return 0.0;
+            if (successes > trials) return 0.0;
+            if (probSuccess < 0.0) return 0.0;
+            if (probSuccess > 1.0) return 0.0;
+
+            // Use logs to avoid imprecision
+            double logCombinations = 0.0;
+            int minEvent = Math.Min(successes, trials - successes); // Take advantage of symmetry
+            for (int i = 1; i <= minEvent; i++)
+            {
+                logCombinations += Math.Log(trials - i + 1) - Math.Log(i);
+            }
+            double logProb = logCombinations + successes * Math.Log(probSuccess) + (trials - successes) * Math.Log(1.0 - probSuccess);
+        
+            return Math.Min(1.0, Math.Exp(logProb));
+        }
+
+        /// <summary>
         /// Calculates the cumulative binomial distribution (https://en.wikipedia.org/wiki/Binomial_distribution).
         /// </summary>
-        /// <param name="x">Value to calculate the function for</param>
-        /// <param name="mean">The mean (center) of the bell curve</param>
-        /// <param name="width">The width (spread) of the curve</param>
-        /// <param name="height">Multiplier to adjust the curve's height</param>
-        /// <returns>The output of the bell curve function of <paramref name="x"/></returns>
+        /// <param name="successes">Maximum number of successes</param>
+        /// <param name="trials">Number of trials</param>
+        /// <param name="probSuccess">Probability of each trial being a success</param>
+        /// <returns>The cumulative probability of seeing at most "successes" successes</returns>
         public static double CumulativeBinomialDist(int successes, int trials, double probSuccess) 
         {
             if (successes < 0) return 0.0;
@@ -96,16 +121,13 @@ namespace osu.Game.Rulesets.Difficulty.Utils
             // Since we already know successes <= trials
             if (probSuccess >= 1.0) return 0.0;
 
-            // Compute P(X = 0) = (1 - p)^n
-            double currentProb = Math.Pow(1.0 - probSuccess, trials);
-            double cdf = currentProb;
-            double ratio = probSuccess / (1.0 - probSuccess);
+            // Compute P(X = k) = (1 - p)^n
+            double cdf = 0;
 
             // Sum probabilities from i = 1 to k iteratively
-            for (int i = 1; i <= successes; i++)
+            for (int i = 0; i <= successes; i++)
             {
-                currentProb *= ((double)(trials - i + 1) / i) * ratio;
-                cdf += currentProb;
+                cdf += BinomialDist(successes, trials, probSuccess);
             }
 
             // Clamp to 1.0 in case of minor floating-point inaccuracy
