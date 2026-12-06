@@ -142,30 +142,33 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Skills
             }
             double rhythmnessPower = OsuDifficultyHitObject.RHYTHMNESS_POWER;
             double alternatingnessPower = OsuDifficultyHitObject.ALTERNATINGNESS_POWER;
+            // 0.02 buffer because often notes get 1.01 rhythmness from the bpm not lining up into milliseconds which pushes alternated notes into instead being counted as a third of a rhythm note
+            double alternatingnessMultiplier = 1 + alternatingnessPower + 0.02;
+            double rhythmnessMultiplier = 1 + rhythmnessPower + 0.02;
+            double altAndRhythmMultiplier = (1 + rhythmnessPower) * (1 + alternatingnessPower);
 
             foreach(double accDifficulty in accuracyStrains)
             {
                 if (accDifficulty > 1.0)
                 {
-                    // 0.02 buffer because often notes get 1.01 rhythmness from the bpm not lining up into milliseconds which pushes alternated notes into instead being counted as a third of a rhythm note
-                    if (accDifficulty <= (1 + alternatingnessPower + 0.02))
+                    if (accDifficulty <= alternatingnessMultiplier)
                     {
-                        double notesPerNote = ((accDifficulty * accDifficulty) - 1) / (((1 + alternatingnessPower + 0.02) * (1 + alternatingnessPower + 0.02)) - 1);
+                        double notesPerNote = ((accDifficulty * accDifficulty) - 1) / ((alternatingnessMultiplier * alternatingnessMultiplier) - 1);
                         RhythmCounts[0] = RhythmCounts[0] + notesPerNote;
-                    } else if (accDifficulty <= (1 + rhythmnessPower + 0.02)) {
-                        double notesPerNote = ((accDifficulty * accDifficulty) - 1) / (((1 + rhythmnessPower + 0.02) * (1 + rhythmnessPower + 0.02)) - 1);
+                    } else if (accDifficulty <= rhythmnessMultiplier) {
+                        double notesPerNote = ((accDifficulty * accDifficulty) - 1) / ((rhythmnessMultiplier * rhythmnessMultiplier) - 1);
                         RhythmCounts[1] = RhythmCounts[1] + notesPerNote;
                     } else {
-                        double notesPerNote = ((accDifficulty * accDifficulty) - 1) / (((1 + alternatingnessPower) * (1 + rhythmnessPower) * (1 + alternatingnessPower) * (1 + rhythmnessPower)) - 1);
+                        double notesPerNote = ((accDifficulty * accDifficulty) - 1) / ((altAndRhythmMultiplier * altAndRhythmMultiplier) - 1);
                         RhythmCounts[2] = RhythmCounts[2] + notesPerNote;
                     }
                 }
             }
             //calculating the average just because its nice to look at in osutools
             double rhythmlessNotes = accuracyStrains.Count - RhythmCounts[0] - RhythmCounts[1] - RhythmCounts[2];
-            double rhythmAverage = rhythmlessNotes + (RhythmCounts[0] * ((1 + alternatingnessPower + 0.02) * (1 + alternatingnessPower + 0.02)));
-            rhythmAverage += (RhythmCounts[1] * ((1 + rhythmnessPower + 0.02) * (1 + rhythmnessPower + 0.02)));
-            rhythmAverage += (RhythmCounts[2] * ((1 + alternatingnessPower) * (1 + rhythmnessPower) * (1 + alternatingnessPower) * (1 + rhythmnessPower)));
+            double rhythmAverage = rhythmlessNotes + (RhythmCounts[0] * (alternatingnessMultiplier * alternatingnessMultiplier));
+            rhythmAverage += (RhythmCounts[1] * (rhythmnessMultiplier * rhythmnessMultiplier));
+            rhythmAverage += (RhythmCounts[2] * (altAndRhythmMultiplier * altAndRhythmMultiplier));
             rhythmAverage = (rhythmAverage / accuracyStrains.Count);
             RhythmCounts.Add(rhythmAverage);
             return RhythmCounts;

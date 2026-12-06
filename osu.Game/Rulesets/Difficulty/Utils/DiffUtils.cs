@@ -121,7 +121,6 @@ namespace osu.Game.Rulesets.Difficulty.Utils
             // Since we already know successes <= trials
             if (probSuccess >= 1.0) return 0.0;
 
-            // Compute P(X = k) = (1 - p)^n
             double cdf = 0;
 
             // Sum probabilities from i = 1 to k iteratively

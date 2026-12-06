@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='utf-8' />
+<title>osu.Game.Benchmarks.BenchmarkGeometryUtils-20261205-201406</title>
+
+<style type="text/css">
+	table { border-collapse: collapse; display: block; width: 100%; overflow: auto; }
+	td, th { padding: 6px 13px; border: 1px solid #ddd; text-align: right; }
+	tr { background-color: #fff; border-top: 1px solid #ccc; }
+	tr:nth-child(even) { background: #f8f8f8; }
+</style>
+</head>
+<body>
+<pre><code>
+BenchmarkDotNet v0.15.8, macOS Monterey 12.7.6 (21H1320) [Darwin 21.6.0]
+Apple M1, 1 CPU, 8 logical and 8 physical cores
+.NET SDK 10.0.201
+  [Host]     : .NET 10.0.5 (10.0.5, 10.0.526.15411), Arm64 RyuJIT armv8.0-a
+  DefaultJob : .NET 10.0.5 (10.0.5, 10.0.526.15411), Arm64 RyuJIT armv8.0-a
+</code></pre>
+<pre><code></code></pre>
+
+<table>
+<thead><tr><th>Method          </th><th>N</th><th>Mean</th><th>Error</th><th>StdDev</th><th>Gen0</th><th>Gen1</th><th>Gen2</th><th>Allocated</th>
+</tr>
+</thead><tbody><tr><td>MinimumEnclosingCircle</td><td>100</td><td>14.10 &mu;s</td><td>0.069 &mu;s</td><td>0.061 &mu;s</td><td>0.8087</td><td>-</td><td>-</td><td>5.02 KB</td>
+</tr><tr><td>MinimumEnclosingCircle</td><td>1000</td><td>85.63 &mu;s</td><td>0.540 &mu;s</td><td>0.451 &mu;s</td><td>6.4697</td><td>0.1221</td><td>-</td><td>40.13 KB</td>
+</tr><tr><td>MinimumEnclosingCircle</td><td>2000</td><td>192.62 &mu;s</td><td>1.404 &mu;s</td><td>1.245 &mu;s</td><td>12.9395</td><td>0.7324</td><td>-</td><td>79.96 KB</td>
+</tr><tr><td>MinimumEnclosingCircle</td><td>4000</td><td>307.67 &mu;s</td><td>4.247 &mu;s</td><td>3.765 &mu;s</td><td>25.3906</td><td>5.8594</td><td>-</td><td>159.61 KB</td>
+</tr><tr><td>MinimumEnclosingCircle</td><td>8000</td><td>624.58 &mu;s</td><td>9.471 &mu;s</td><td>9.726 &mu;s</td><td>41.0156</td><td>41.0156</td><td>41.0156</td><td>318.91 KB</td>
+</tr><tr><td>MinimumEnclosingCircle</td><td>10000</td><td>728.13 &mu;s</td><td>12.121 &mu;s</td><td>11.338 &mu;s</td><td>124.0234</td><td>124.0234</td><td>124.0234</td><td>590.61 KB</td>
+</tr></tbody></table>
+</body>
+</html>
