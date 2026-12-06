@@ -332,10 +332,12 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 
             double alternatingnessPower = OsuDifficultyHitObject.ALTERNATINGNESS_POWER;
             double rhythmnessPower = OsuDifficultyHitObject.RHYTHMNESS_POWER;
+
             // 0.02 buffer because often notes get 1.01 rhythmness from the bpm not lining up into milliseconds which pushes alternated notes into instead being counted as a third of a rhythm note
             double alternatingnessMultiplier = 1 + alternatingnessPower + 0.02;
-            double rhythmnessMultiplier = 1 + rhythmnessPower + 0.02;
+            double rhythmnessMultiplier = 1 + rhythmnessPower;
             double altAndRhythmMultiplier = (1 + rhythmnessPower) * (1 + alternatingnessPower);
+
             // Binary searching again.
             // This can't be lower than the case where every note gets max deviation bonus
             lowerBound = estimatedUnstableRate / (altAndRhythmMultiplier + 0.01);

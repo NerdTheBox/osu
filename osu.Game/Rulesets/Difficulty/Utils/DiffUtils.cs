@@ -121,12 +121,15 @@ namespace osu.Game.Rulesets.Difficulty.Utils
             // Since we already know successes <= trials
             if (probSuccess >= 1.0) return 0.0;
 
-            double cdf = 0;
+            double currentProb = BinomialDist(successes, trials, probSuccess);
+            double cdf = currentProb;
+            double ratio = probSuccess / (1.0 - probSuccess);
 
-            // Sum probabilities from i = 1 to k iteratively
-            for (int i = 0; i <= successes; i++)
+            // Sum probabilities iteratively
+            for (int i = successes - 1; i >= 0; i--)
             {
-                cdf += BinomialDist(successes, trials, probSuccess);
+                currentProb /= ((double)(trials - i) / (i + 1)) * ratio;
+                cdf += currentProb;
             }
 
             // Clamp to 1.0 in case of minor floating-point inaccuracy
