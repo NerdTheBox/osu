@@ -340,9 +340,9 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 
             // Binary searching again.
             // This can't be lower than the case where every note gets max deviation bonus
-            lowerBound = estimatedUnstableRate / (altAndRhythmMultiplier + 0.01);
-            // And can't be higher than the case where no note gets any bonus. 0.01 fudge factors to account for imprecision in previous search
-            upperBound = estimatedUnstableRate * 1.01;
+            lowerBound = estimatedUnstableRate / (altAndRhythmMultiplier + 0.001);
+            // And can't be higher than the case where no note gets any bonus. 0.001 fudge factors to account for imprecision in previous search
+            upperBound = estimatedUnstableRate * 1.001;
             double observedNonGreats = 0;
             double rhythmlessNotes = amountHitObjectsWithAccuracy - attributes.NotesAlternating - attributes.NotesRhythm - attributes.NotesAlternatingAndRhythm;
             // The bounds are tight, so only 15 iterations are needed to get roughly within 1 part in 100,000
