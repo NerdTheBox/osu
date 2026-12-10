@@ -165,7 +165,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             double totalValue = DiffUtils.Norm(PERFORMANCE_NORM_EXPONENT, aimValue, speedValue, accuracyValue, cognitionValue) * multiplier;
 
             // Stat acc makes acc pp scale more sharply, which tends to nuke low end and buff high end, so I threw this silly thing in to bring values closer to expectations
-            totalValue = Math.Pow(totalValue, 0.95) * 1.4;
+            totalValue = Math.Pow(totalValue, 0.95) * 1.41;
 
             return new OsuPerformanceAttributes
             {
@@ -367,17 +367,26 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 
 
             // Convert that to accuracy pp
-            double magicScalingConstant = 52000000.0;
+            double magicScalingConstant = 47300000.0;
             double accuracyValue = magicScalingConstant / Math.Pow(estimatedUnstableRate, 3);
 
             // Nudges acc pp upwards if AR is low
             // TODO: blinds exists for some reason
+            double approachRateInMs;
+            if (approachRate > 5) 
+            {
+                approachRateInMs = 1950 - (150 * approachRate);
+            } else {
+                approachRateInMs = 1800 - (120 * approachRate);
+            }
+
+            double densityMultiplier = Math.Max(approachRateInMs, 300) / 300;
+            densityMultiplier = Math.Log(densityMultiplier, 2);
             if (score.Mods.Any(m => m is OsuModHidden))
             {
-                accuracyValue *= Math.Pow((1 + ((11 - Math.Min(11, approachRate)) / 50)), 3);
+                accuracyValue *= Math.Pow((1 + (densityMultiplier / 11)), 3);
             } else {
-                // TODO: MAKE THIS LESS DUMB AND UNMERGABLE!
-                accuracyValue *= Math.Pow((1 + ((11 - Math.Min(11, approachRate)) / 100)), 3);
+                accuracyValue *= Math.Pow((1 + (densityMultiplier / 19)), 3);
             }
             return accuracyValue;
         }
