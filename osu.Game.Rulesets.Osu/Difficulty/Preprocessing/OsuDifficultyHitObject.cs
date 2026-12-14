@@ -463,7 +463,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
             if (DeltaTime < FULL_RHYTHM_CHANGE) 
             {
                 // Only matters for nerfing extremely close doubletaps, in terms of ranked maps it's basically just a targeted fix to https://osu.ppy.sh/beatmapsets/1691083
-                // Mathyu's score on [DIFFICULT] difficulty for example (https://osu.ppy.sh/scores/1687948418) would be 51pp more without this
+                // Mathyu's score on [DIFFICULT] difficulty for example (https://osu.ppy.sh/scores/1687948418) would be ~50pp more without this
                 // Theoretically if people start streaming >750bpm this will become a problem but we should be good for a few more decades
                 deltaDeltaTime = DeltaTime; 
                 Alternatingness = 1 + DiffUtils.ReverseLerp(deltaDeltaTime, 0, FULL_RHYTHM_CHANGE) * ALTERNATINGNESS_POWER;

@@ -165,7 +165,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             double totalValue = DiffUtils.Norm(PERFORMANCE_NORM_EXPONENT, aimValue, speedValue, accuracyValue, cognitionValue) * multiplier;
 
             // Stat acc makes acc pp scale more sharply, which tends to nuke low end and buff high end, so I threw this silly thing in to bring values closer to expectations
-            totalValue = Math.Pow(totalValue, 0.96) * 1.317;
+            totalValue = Math.Pow(totalValue, 0.96) * 1.32;
 
             return new OsuPerformanceAttributes
             {
