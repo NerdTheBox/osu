@@ -165,7 +165,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             double totalValue = DiffUtils.Norm(PERFORMANCE_NORM_EXPONENT, aimValue, speedValue, accuracyValue, cognitionValue) * multiplier;
 
             // Stat acc makes acc pp scale more sharply, which tends to nuke low end and buff high end, so I threw this silly thing in to bring values closer to expectations
-            totalValue = Math.Pow(totalValue, 0.96) * 1.32;
+            totalValue = DiffUtils.Pow(totalValue, 0.96) * 1.32;
 
             return new OsuPerformanceAttributes
             {
@@ -329,6 +329,9 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             // We want to find the UR where we are expected to get our expectedAverageNonGreats, 
             // now considering that alternated notes and notes with rhythm changes should have a greater deviation
 
+            // (This is an approximation of what we'd ideally like to know, the UR where we have the probability of 
+            // getting at most the observed nonGreats, like we did to start. Something to potentially be improved upon)
+
 
             double alternatingnessPower = OsuDifficultyHitObject.ALTERNATINGNESS_POWER;
             double rhythmnessPower = OsuDifficultyHitObject.RHYTHMNESS_POWER;
@@ -386,7 +389,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 
             // Convert that to accuracy pp
             double magicScalingConstant = 47300000.0;
-            double accuracyValue = magicScalingConstant / Math.Pow(estimatedUnstableRate, 3);
+            double accuracyValue = magicScalingConstant / DiffUtils.Pow(estimatedUnstableRate, 3);
             return accuracyValue;
         }
 
