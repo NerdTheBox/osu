@@ -141,7 +141,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
         /// <summary>
         /// The
         /// </summary>
-        public double Alternatingness { get; private set; }
+        public double Alternatingness { get; set; }
 
         /// <summary>
         /// yes
@@ -445,7 +445,6 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
             double trueDeltaTime = StartTime - lastDifficultyObject.StartTime;
             // A note is considered to require alternating as you go from 1/8 to 1/9 of a second
             // (AKA 240-270bpm 1/2s or 120-135bpm 1/4s)
-            // TODO: there should always be an even number of alternates in a row?
             Alternatingness = 1 + DiffUtils.ReverseLerp(trueDeltaTime, 125, 1000 / 9) * ALTERNATINGNESS_POWER;
 
             // This will always exist because the first difficulty object is the second object in the map

@@ -107,7 +107,6 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             double starRating = calculateStarRating(basePerformance);
 
             List<double> RhythmCounts = speed.CountRhythmfulNotes();
-
             double notesAlternating = RhythmCounts[0];
             double notesRhythm = RhythmCounts[1];
             double notesAlternatingAndRhythm = RhythmCounts[2];
