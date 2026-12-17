@@ -80,6 +80,63 @@ namespace osu.Game.Rulesets.Difficulty.Utils
         public static double GaussianCurve(double x, double mean, double width, double height = 1.0) => height * Math.Exp(-0.5 * (Pow(x - mean, 2) / Pow(width, 2)));
 
         /// <summary>
+        /// Calculates the binomial distribution (https://en.wikipedia.org/wiki/Binomial_distribution).
+        /// </summary>
+        /// <param name="successes">Maximum number of successes</param>
+        /// <param name="trials">Number of trials</param>
+        /// <param name="probSuccess">Probability of each trial being a success</param>
+        /// <returns>The cumulative probability of seeing exactly "successes" successes</returns>
+        public static double BinomialDist(int successes, int trials, double probSuccess) 
+        {
+            if (successes < 0) return 0.0;
+            if (successes > trials) return 0.0;
+            if (probSuccess < 0.0) return 0.0;
+            if (probSuccess > 1.0) return 0.0;
+
+            // Use logs to avoid imprecision
+            double logCombinations = 0.0;
+            int minEvent = Math.Min(successes, trials - successes); // Take advantage of symmetry
+            for (int i = 1; i <= minEvent; i++)
+            {
+                logCombinations += Math.Log(trials - i + 1) - Math.Log(i);
+            }
+            double logProb = logCombinations + successes * Math.Log(probSuccess) + (trials - successes) * Math.Log(1.0 - probSuccess);
+        
+            return Math.Min(1.0, Math.Exp(logProb));
+        }
+
+        /// <summary>
+        /// Calculates the cumulative binomial distribution (https://en.wikipedia.org/wiki/Binomial_distribution).
+        /// </summary>
+        /// <param name="successes">Maximum number of successes</param>
+        /// <param name="trials">Number of trials</param>
+        /// <param name="probSuccess">Probability of each trial being a success</param>
+        /// <returns>The cumulative probability of seeing at most "successes" successes</returns>
+        public static double CumulativeBinomialDist(int successes, int trials, double probSuccess) 
+        {
+            if (successes < 0) return 0.0;
+            if (successes >= trials) return 1.0;
+            // If there's no chance of success then all cases have 0 successes which is <= actual successes
+            if (probSuccess <= 0.0) return 1.0;
+            // Since we already know successes <= trials
+            if (probSuccess >= 1.0) return 0.0;
+
+            double currentProb = BinomialDist(successes, trials, probSuccess);
+            double cdf = currentProb;
+            double ratio = probSuccess / (1.0 - probSuccess);
+
+            // Sum probabilities iteratively
+            for (int i = successes - 1; i >= 0; i--)
+            {
+                currentProb /= ((double)(trials - i) / (i + 1)) * ratio;
+                cdf += currentProb;
+            }
+
+            // Clamp to 1.0 in case of minor floating-point inaccuracy
+            return Math.Min(1.0, cdf);
+        }
+
+        /// <summary>
         /// Calculates a Smoothstep bell curve that returns 1 for x = mean, and smoothly reducing it's value to 0 over width
         /// </summary>
         /// <param name="x">Value to calculate the function for</param>

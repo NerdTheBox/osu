@@ -1,0 +1,14 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"path": "../../osu.Game/Beatmaps"
+		},
+		{
+			"path": "../../osu.Game.Benchmarks"
+		}
+	],
+	"settings": {}
+}

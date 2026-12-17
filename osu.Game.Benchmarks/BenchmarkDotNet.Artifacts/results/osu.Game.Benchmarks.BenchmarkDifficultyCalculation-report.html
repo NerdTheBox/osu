@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='utf-8' />
+<title>osu.Game.Benchmarks.BenchmarkDifficultyCalculation-20261206-145532</title>
+
+<style type="text/css">
+	table { border-collapse: collapse; display: block; width: 100%; overflow: auto; }
+	td, th { padding: 6px 13px; border: 1px solid #ddd; text-align: right; }
+	tr { background-color: #fff; border-top: 1px solid #ccc; }
+	tr:nth-child(even) { background: #f8f8f8; }
+</style>
+</head>
+<body>
+<pre><code>
+BenchmarkDotNet v0.15.8, macOS Monterey 12.7.6 (21H1320) [Darwin 21.6.0]
+Apple M1, 1 CPU, 8 logical and 8 physical cores
+.NET SDK 10.0.201
+  [Host]     : .NET 10.0.5 (10.0.5, 10.0.526.15411), Arm64 RyuJIT armv8.0-a
+  DefaultJob : .NET 10.0.5 (10.0.5, 10.0.526.15411), Arm64 RyuJIT armv8.0-a
+</code></pre>
+<pre><code></code></pre>
+
+<table>
+<thead><tr><th>Method                      </th><th>Mean </th><th>Error</th><th>StdDev</th><th>Median</th><th>Gen0</th><th>Gen1</th><th>Gen2</th><th>Allocated</th>
+</tr>
+</thead><tbody><tr><td>CalculateDifficultyOsu</td><td>15.16 ms</td><td>0.776 ms</td><td>2.226 ms</td><td>14.817 ms</td><td>953.1250</td><td>437.5000</td><td>125.0000</td><td>5.08 MB</td>
+</tr><tr><td>CalculateDifficultyTaiko</td><td>10.96 ms</td><td>0.945 ms</td><td>2.787 ms</td><td>9.983 ms</td><td>937.5000</td><td>375.0000</td><td>93.7500</td><td>5.12 MB</td>
+</tr><tr><td>CalculateDifficultyCatch</td><td>13.67 ms</td><td>0.693 ms</td><td>1.886 ms</td><td>13.919 ms</td><td>1000.0000</td><td>406.2500</td><td>93.7500</td><td>5.66 MB</td>
+</tr><tr><td>CalculateDifficultyMania</td><td>12.98 ms</td><td>1.103 ms</td><td>3.252 ms</td><td>12.414 ms</td><td>1062.5000</td><td>375.0000</td><td>93.7500</td><td>5.84 MB</td>
+</tr><tr><td>CalculateDifficultyOsuHundredTimes</td><td>1,691.02 ms</td><td>90.825 ms</td><td>263.499 ms</td><td>1,640.450 ms</td><td>96000.0000</td><td>44000.0000</td><td>13000.0000</td><td>507.88 MB</td>
+</tr></tbody></table>
+</body>
+</html>

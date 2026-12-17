@@ -17,6 +17,7 @@ using osu.Game.Rulesets.Osu.Scoring;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
 using osu.Game.Utils;
+using osu.Game.Rulesets.Osu.Difficulty.Preprocessing;
 
 namespace osu.Game.Rulesets.Osu.Difficulty
 {
@@ -163,6 +164,9 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 
             double totalValue = DiffUtils.Norm(PERFORMANCE_NORM_EXPONENT, aimValue, speedValue, accuracyValue, cognitionValue) * multiplier;
 
+            // Stat acc makes acc pp scale more sharply, which tends to nuke low end and buff high end, so I threw this silly thing in to bring values closer to expectations
+            totalValue = DiffUtils.Pow(totalValue, 0.96) * 1.32;
+
             return new OsuPerformanceAttributes
             {
                 Aim = aimValue,
@@ -274,39 +278,118 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             if (mods.Any(h => h is OsuModRelax))
                 return 0.0;
 
-            // This percentage only considers HitCircles of any value - in this part of the calculation we focus on hitting the timing hit window.
-            double betterAccuracyPercentage;
+            // This variable only considers objects that have accuracy - in this part of the calculation we focus on hitting the timing hit window.
             int amountHitObjectsWithAccuracy = attributes.HitCircleCount;
             if (!usingClassicSliderAccuracy || usingScoreV2)
                 amountHitObjectsWithAccuracy += attributes.SliderCount;
-
-            if (amountHitObjectsWithAccuracy > 0)
-                betterAccuracyPercentage = ((countGreat - Math.Max(totalHits - amountHitObjectsWithAccuracy, 0)) * 6 + countOk * 2 + countMeh) / (double)(amountHitObjectsWithAccuracy * 6);
-            else
-                betterAccuracyPercentage = 0;
-
-            // It is possible to reach a negative accuracy with this formula. Cap it at zero - zero points.
-            if (betterAccuracyPercentage < 0)
-                betterAccuracyPercentage = 0;
-
-            // Lots of arbitrary values from testing.
-            // Considering to use derivation from perfect accuracy in a probabilistic manner - assume normal distribution.
-            double accuracyValue = DiffUtils.Pow(1.52163, overallDifficulty) * DiffUtils.Pow(betterAccuracyPercentage, 24) * 2.83;
-
-            // Bonus for many hitcircles - it's harder to keep good accuracy up for longer.
-            accuracyValue *= amountHitObjectsWithAccuracy < 1000
-                ? DiffUtils.Pow(amountHitObjectsWithAccuracy / 1000.0, 0.3)
-                : DiffUtils.Pow(amountHitObjectsWithAccuracy / 1000.0, 0.1);
-
-            // Increasing the accuracy value by object count for Blinds isn't ideal, so the minimum buff is given.
-            if (mods.Any(m => m is OsuModBlinds))
-                accuracyValue *= 1.14;
-            else if (mods.Any(m => m is OsuModTraceable))
+            // TODO: remove sliderend drops?
+            int nonGreats = countOk + countMeh + countMiss;
+            if (nonGreats >= amountHitObjectsWithAccuracy)
             {
-                // Decrease bonus for AR > 10
-                accuracyValue *= 1 + 0.08 * DiffUtils.ReverseLerp(approachRate, 11.5, 10);
+                return 0.0;
             }
 
+            // We take a statistical approach, assuming you've been retrying the map for one hour trying to get the known accuracy or better
+            double lengthSecs = attributes.MapLength / (1000 * clockRate);
+            // Not only do short maps allow you to get proportionately more attempts in, 
+            // but more attempts means you're likely retrying earlier into the map, making the map effectively even shorter
+            double retriability = (-1 * (Math.Log(lengthSecs / (3600 + lengthSecs), 2))) + 1;
+            lengthSecs = lengthSecs / retriability;
+            double probabilityToGet = lengthSecs / (3600 + lengthSecs);
+
+            // We now want to find what the probability of a hit being a non-Great would have to be for the probability of getting the observed score or better to equal probabilityToGet
+            // Set up bounds for binary search
+            // TODO: prove these bounds 100% always capture the true value?
+            double lowerBound = 0;
+            double upperBound = (nonGreats + 1) * 16 / (double)amountHitObjectsWithAccuracy;
+            double observedProbabilityToGet = 0;
+
+            // The bounds span 5-6 powers of two, so 20 iterations gets us within 1 part in 2^14 or 2^15, plenty precise
+            for (int i = 0; i < 20; i++) 
+            {
+                observedProbabilityToGet = DiffUtils.CumulativeBinomialDist(nonGreats, amountHitObjectsWithAccuracy, ((lowerBound + upperBound) / 2));
+                // If it's more unlikely than we think it should be, then 100s are too common, so our estimate is too high
+                if (observedProbabilityToGet < probabilityToGet)
+                {
+                    upperBound = ((lowerBound + upperBound) / 2);
+                } else {
+                    lowerBound = ((lowerBound + upperBound) / 2);
+                }
+
+            }
+            double probabilityHitNonGreat = ((lowerBound + upperBound) / 2);
+
+            // Convert this to a number of standard deviations
+            double stdevsToNonGreat = DiffUtils.ErfcInv(probabilityHitNonGreat) * DiffUtils.SQRT2;
+            // Convert that to UR
+            double estimatedUnstableRate = (greatHitWindow * 10) / stdevsToNonGreat;
+
+            // PHASE 2 begins: accounting for rhythm
+            double expectedNonGreats = probabilityHitNonGreat * amountHitObjectsWithAccuracy;
+            // We want to find the UR where we are expected to get our expectedAverageNonGreats, 
+            // now considering that alternated notes and notes with rhythm changes should have a greater deviation
+
+            // (This is an approximation of what we'd ideally like to know, the UR where we have the probability of 
+            // getting at most the observed nonGreats, like we did to start. Something to potentially be improved upon)
+
+
+            double alternatingnessPower = OsuDifficultyHitObject.ALTERNATINGNESS_POWER;
+            double rhythmnessPower = OsuDifficultyHitObject.RHYTHMNESS_POWER;
+
+            // 0.02 buffer because often notes get 1.01 rhythmness from the bpm not lining up into milliseconds which pushes alternated notes into instead being counted as a third of a rhythm note
+            double alternatingnessMultiplier = 1 + alternatingnessPower + 0.02;
+            double rhythmnessMultiplier = 1 + rhythmnessPower;
+            double altAndRhythmMultiplier = (1 + rhythmnessPower) * (1 + alternatingnessPower);
+
+            // Binary searching again.
+            // This can't be lower than the case where every note gets max deviation bonus
+            lowerBound = estimatedUnstableRate / (altAndRhythmMultiplier + 0.001);
+            // And can't be higher than the case where no note gets any bonus. 0.001 fudge factors to account for imprecision in previous search
+            upperBound = estimatedUnstableRate * 1.001;
+            double observedNonGreats = 0;
+            double rhythmlessNotes = amountHitObjectsWithAccuracy - attributes.NotesAlternating - attributes.NotesRhythm - attributes.NotesAlternatingAndRhythm;
+            // The bounds are tight, so only 15 iterations are needed to get roughly within 1 part in 100,000
+            for (int i = 0; i < 15; i++) 
+            {
+                observedNonGreats = 0;
+                double currentURGuess = (lowerBound + upperBound) / 2;
+                observedNonGreats += rhythmlessNotes * DiffUtils.Erfc(((10 * greatHitWindow) / currentURGuess) / DiffUtils.SQRT2);
+                observedNonGreats += attributes.NotesAlternating * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * alternatingnessMultiplier)) / DiffUtils.SQRT2);
+                observedNonGreats += attributes.NotesRhythm * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * rhythmnessMultiplier)) / DiffUtils.SQRT2);
+                observedNonGreats += attributes.NotesAlternatingAndRhythm * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * altAndRhythmMultiplier)) / DiffUtils.SQRT2);
+                // If there are more 100s then there should be, we need to lower our UR guess
+                if (observedNonGreats > expectedNonGreats)
+                {
+                    upperBound = ((lowerBound + upperBound) / 2);
+                } else {
+                    lowerBound = ((lowerBound + upperBound) / 2);
+                }
+
+            }
+            estimatedUnstableRate = ((lowerBound + upperBound) / 2);
+
+            // Nudges acc pp upwards if AR is low
+            // TODO: blinds exists for some reason
+            double approachRateInMs;
+            if (approachRate > 5) 
+            {
+                approachRateInMs = 1950 - (150 * approachRate);
+            } else {
+                approachRateInMs = 1800 - (120 * approachRate);
+            }
+
+            double densityMultiplier = Math.Max(approachRateInMs, 300) / 300;
+            densityMultiplier = Math.Log(densityMultiplier, 2);
+            if (score.Mods.Any(m => m is OsuModHidden))
+            {
+                estimatedUnstableRate /= 1 + (densityMultiplier / 11);
+            } else {
+                estimatedUnstableRate /= 1 + (densityMultiplier / 19);
+            }
+
+            // Convert that to accuracy pp
+            double magicScalingConstant = 47300000.0;
+            double accuracyValue = magicScalingConstant / DiffUtils.Pow(estimatedUnstableRate, 3);
             return accuracyValue;
         }
 

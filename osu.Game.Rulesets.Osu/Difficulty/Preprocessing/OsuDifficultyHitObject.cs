@@ -24,6 +24,12 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
 
         public const int MIN_DELTA_TIME = 25;
 
+        
+        // How much of a boost do they give to accuracy pp
+        public const double ALTERNATINGNESS_POWER = 0.06;
+        public const double RHYTHMNESS_POWER = 0.35;
+
+
         private const float maximum_slider_radius = NORMALISED_RADIUS * 2.4f;
         private const float assumed_slider_radius = NORMALISED_RADIUS * 1.8f;
 
@@ -125,6 +131,17 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
         /// </remarks>
         public double OverallDifficulty => (79.5 - HitWindowGreat / 2) / 6;
 
+        /// <summary>
+        /// The
+        /// </summary>
+        public double Alternatingness { get; set; }
+
+        /// <summary>
+        /// yes
+        /// </summary>
+        public double Rhythmness { get; private set; }
+
+
         public OsuDifficultyHitObject(HitObject hitObject, HitObject lastObject, double clockRate, List<DifficultyHitObject> objects, int index)
             : base(hitObject, lastObject, clockRate, objects, index)
         {
@@ -132,6 +149,8 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
             AdjustedDeltaTime = Math.Max(DeltaTime, MIN_DELTA_TIME);
             LastObjectEndDeltaTime = Previous() is DifficultyHitObject last ? Math.Max(StartTime - last.EndTime, MIN_DELTA_TIME) : AdjustedDeltaTime;
 
+
+            computeRhythmnessAndAlternatingness();
             computeSliderCursorPosition(clockRate);
             setDistances();
         }
@@ -386,9 +405,100 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
             return Math.Abs(Math.Atan2(det, dot));
         }
 
+        // For each note determines "Alternatingness", whether the note is fast enough to have to be alternated or if it can be singletapped
+        // And for each note determines "Rhythmness", whether a rhythm change is deemed to have occurred.
+        // These values are then used to scale accuracy pp.
+        public void computeRhythmnessAndAlternatingness()
+        {
+            //TODO: OBJECT TWO IS NOT CONSIDERED ALTERNATABLE EVEN IF IT SHOULD BE BECAUSE OBJECT ONE IS NOT CONSIDERED A DIFFICULTY HIT OBJECT
+            //TODO: AUTOCOMPLETE SPINNERS EXIST 
+            //TODO: SPUNOUT EXISTS
+
+            // How many milliseconds of difference is enough to be considered a rhythm change
+            const int FULL_RHYTHM_CHANGE = 20;
+
+            var lastDifficultyObject = Previous() as OsuDifficultyHitObject;
+            if (lastDifficultyObject == null)
+            {
+                Alternatingness = 1.0;
+                Rhythmness = 1.0;
+                return;
+            }
+
+            // adjustedDeltaTime seems to count spinners, which I don't want right now
+            // TODO: is that even true
+            double trueDeltaTime = StartTime - lastDifficultyObject.StartTime;
+            // A note is considered to require alternating as you go from 1/8 to 1/9 of a second
+            // (AKA 240-270bpm 1/2s or 120-135bpm 1/4s)
+            Alternatingness = 1 + DiffUtils.ReverseLerp(trueDeltaTime, 125, 1000 / 9) * ALTERNATINGNESS_POWER;
+
+            // This will always exist because the first difficulty object is the second object in the map
+            var lastLastObject = lastDifficultyObject.LastObject as OsuHitObject;
+
+            // Spinners throw you off your rhythm for the next couple notes, so they're considered a rhythm change
+            if (LastObject is Spinner lastSpinner)
+            {
+                Rhythmness = 1 + RHYTHMNESS_POWER;
+                return;
+            }
+
+            // This check annoyingly has to be here so we don't return too early in the edge case of a spinner followed by an immediate fast doubletap
+            double deltaDeltaTime = 999;
+            if (DeltaTime < FULL_RHYTHM_CHANGE) 
+            {
+                // Only matters for nerfing extremely close doubletaps, in terms of ranked maps it's basically just a targeted fix to https://osu.ppy.sh/beatmapsets/1691083
+                // Mathyu's score on [DIFFICULT] difficulty for example (https://osu.ppy.sh/scores/1687948418) would be ~50pp more without this
+                // Theoretically if people start streaming >750bpm this will become a problem but we should be good for a few more decades
+                deltaDeltaTime = DeltaTime; 
+                Alternatingness = 1 + DiffUtils.ReverseLerp(deltaDeltaTime, 0, FULL_RHYTHM_CHANGE) * ALTERNATINGNESS_POWER;
+                // It's still slightly broken because the note following the doubletap gets a full rhythm change when it shouldn't necessarily...
+            }
+
+            if (lastLastObject is Spinner lastlastSpinner)
+            {
+                Rhythmness = 1 + RHYTHMNESS_POWER;
+                return; 
+            }
+
+            // We are now free from the edge case mines, there are two preceding objects of which neither are spinners, and we can start determining rhythm
+            // The idea is just to look at the last two notes, store the difference in deltatimes in deltaDeltaTime, and determine whether the rhythm has changed
+            // What makes this a bit complicated is that sliderends are considered helpful for you to anchor your rhythm, so there are more possibilities to check
+            if (LastObject is not Slider lastSlider)
+            {
+                if (lastLastObject is not Slider lastlastSlider)
+                {
+                    // Circle circle case is straightforward
+                    deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(AdjustedDeltaTime - lastDifficultyObject.AdjustedDeltaTime));
+
+                } else {
+                    // Slider circle case needs two checks, one for the sliderend and circle and one for the sliderhead and circle
+                    deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(AdjustedDeltaTime - lastDifficultyObject.AdjustedDeltaTime));
+                    deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(AdjustedDeltaTime - lastDifficultyObject.LastObjectEndDeltaTime));
+                }
+            } else {
+                // (object) Slider case needs three checks but doesn't need to be broken down further
+                // First, the sliderend might evenly divide the sliderhead and current object, which is considered not a rhythm change
+                double sliderDuration = (AdjustedDeltaTime - LastObjectEndDeltaTime);
+                deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(sliderDuration - LastObjectEndDeltaTime));
+                // Second, the slider might be a repeat slider
+                if (lastSlider.RepeatCount > 0) 
+                {
+                    // Check if the sliderend evenly divides the last sliderrepeat and the current object 
+                    double sliderDurationPerRepeat = sliderDuration / (lastSlider.RepeatCount + 1);
+                    deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(sliderDurationPerRepeat - LastObjectEndDeltaTime));
+                }
+                // Third, the sliderhead might evenly divide the prior object's start and the current object
+                deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(AdjustedDeltaTime - lastDifficultyObject.AdjustedDeltaTime));
+            }
+
+            Rhythmness = 1 + DiffUtils.ReverseLerp(deltaDeltaTime, 0, FULL_RHYTHM_CHANGE) * RHYTHMNESS_POWER;
+            return;
+        }
+
         private Vector2 getEndCursorPosition(OsuDifficultyHitObject difficultyHitObject)
         {
             return difficultyHitObject.LazyEndPosition ?? difficultyHitObject.BaseObject.StackedPosition;
         }
+        
     }
 }

@@ -91,6 +91,27 @@ namespace osu.Game.Rulesets.Osu.Difficulty
         public double MaximumLegacyComboScore { get; set; }
 
         /// <summary>
+        /// The length of the map measured in milliseconds between the first and last hittable objects, before rate changes.
+        /// </summary>
+        [JsonProperty("map_length")]
+        public double MapLength { get; set; }
+
+        /// <summary>
+        /// TODO: write
+        /// </summary>
+        [JsonProperty("notes_alternating")]
+        public double NotesAlternating { get; set; }
+
+        [JsonProperty("notes_rhythm")]
+        public double NotesRhythm { get; set; }
+
+        [JsonProperty("notes_alternating_and_rhythm")]
+        public double NotesAlternatingAndRhythm { get; set; }
+
+        [JsonProperty("rhythm_average")]
+        public double RhythmAverage { get; set; }
+
+        /// <summary>
         /// The number of hitcircles in the beatmap.
         /// </summary>
         public int HitCircleCount { get; set; }

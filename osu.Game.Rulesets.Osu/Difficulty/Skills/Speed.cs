@@ -21,6 +21,10 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Skills
     public class Speed : Skill
     {
         private readonly List<double> sliderStrains = new List<double>();
+        private readonly List<double> accuracyStrains = new List<double>();
+
+        private int alternatingCombo = 0;
+        private double minAlternatingInCombo = 2.0;
 
         private double currentBurstStrain;
         private double currentStaminaStrain;
@@ -41,6 +45,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Skills
             const double total_multiplier = 1.0;
             const double burst_multiplier = 0.985;
             const double stamina_multiplier = 0.043;
+            OsuDifficultyHitObject currDiffObject = (OsuDifficultyHitObject)current;
 
             if (Mods.Any(m => m is OsuModRelax))
                 return 0;
@@ -59,6 +64,38 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Skills
 
             double totalValue = (currentBurstStrain * currentRhythm +
                                  currentStaminaStrain) * total_multiplier;
+
+            // Acc pp assumes that you are singletapping everything you can, only alternating when necessary.
+            // However, you generally aren't fluent at singletapping with both fingers, which means that if you have to alternate for a section, you need to return to your original finger.
+            // This means that you should always have an even number of alternates in a row. If there's an odd number, this code makes the next note considered an alternate.
+            if (current.BaseObject is not Spinner)
+            {
+                if (currDiffObject.Alternatingness > 1.0) {
+                    alternatingCombo++;
+                    if (minAlternatingInCombo > currDiffObject.Alternatingness)
+                    {
+                        minAlternatingInCombo = currDiffObject.Alternatingness;
+                    }
+                } else {
+                    if (alternatingCombo % 2 == 1) 
+                    {
+                        currDiffObject.Alternatingness = minAlternatingInCombo;
+                    }
+                    alternatingCombo = 0;
+                    minAlternatingInCombo = 2.0;
+                }
+            }
+
+            if (current.BaseObject is HitCircle)
+            {
+                accuracyStrains.Add(currDiffObject.Alternatingness * currDiffObject.Rhythmness);
+            } else {
+                bool usingClassicSliderAccuracy = Mods.OfType<OsuModClassic>().Any(m => m.NoSliderHeadAccuracy.Value);
+                bool usingScoreV2 = Mods.Any(m => m is ModScoreV2);
+                if (current.BaseObject is Slider && (!usingClassicSliderAccuracy || usingScoreV2)) {
+                    accuracyStrains.Add(currDiffObject.Alternatingness * currDiffObject.Rhythmness);
+                }
+            }
 
             if (current.BaseObject is Slider)
                 sliderStrains.Add(totalValue);
@@ -128,6 +165,48 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Skills
 
             // Use a weighted sum of all notes. Constants are arbitrary and give nice values
             return sliderStrains.Sum(s => DiffUtils.Logistic(s / consistentTopObject, 0.88, 10, 1.1));
+        }
+
+        public List<double> CountRhythmfulNotes() 
+        {
+            // Array which holds the number of notes falling into each category (alternating, rhythm, altAndRhythm)
+            List<double> RhythmCounts = new List<double>();
+            for (int i = 0; i < 3; i++) {
+                RhythmCounts.Add(0.0);
+            }
+
+            double rhythmnessPower = OsuDifficultyHitObject.RHYTHMNESS_POWER;
+            double alternatingnessPower = OsuDifficultyHitObject.ALTERNATINGNESS_POWER;
+            // 0.02 buffer because often notes get 1.01 rhythmness from the bpm not lining up into milliseconds which pushes alternated notes into instead being counted as a third of a rhythm note
+            double alternatingnessMultiplier = 1 + alternatingnessPower + 0.02;
+            double rhythmnessMultiplier = 1 + rhythmnessPower;
+            double altAndRhythmMultiplier = (1 + rhythmnessPower) * (1 + alternatingnessPower);
+
+            foreach(double accDifficulty in accuracyStrains)
+            {
+                if (accDifficulty > 1.0)
+                {
+                    if (accDifficulty <= alternatingnessMultiplier)
+                    {
+                        double notesPerNote = ((accDifficulty * accDifficulty) - 1) / ((alternatingnessMultiplier * alternatingnessMultiplier) - 1);
+                        RhythmCounts[0] = RhythmCounts[0] + notesPerNote;
+                    } else if (accDifficulty <= rhythmnessMultiplier) {
+                        double notesPerNote = ((accDifficulty * accDifficulty) - 1) / ((rhythmnessMultiplier * rhythmnessMultiplier) - 1);
+                        RhythmCounts[1] = RhythmCounts[1] + notesPerNote;
+                    } else {
+                        double notesPerNote = ((accDifficulty * accDifficulty) - 1) / ((altAndRhythmMultiplier * altAndRhythmMultiplier) - 1);
+                        RhythmCounts[2] = RhythmCounts[2] + notesPerNote;
+                    }
+                }
+            }
+            // this rhythm average is not used anywhere, but it's helpful to look at in osutools
+            double rhythmlessNotes = accuracyStrains.Count - RhythmCounts[0] - RhythmCounts[1] - RhythmCounts[2];
+            double rhythmAverage = rhythmlessNotes + (RhythmCounts[0] * (alternatingnessMultiplier * alternatingnessMultiplier));
+            rhythmAverage += (RhythmCounts[1] * (rhythmnessMultiplier * rhythmnessMultiplier));
+            rhythmAverage += (RhythmCounts[2] * (altAndRhythmMultiplier * altAndRhythmMultiplier));
+            rhythmAverage = (rhythmAverage / accuracyStrains.Count);
+            RhythmCounts.Add(rhythmAverage);
+            return RhythmCounts;
         }
     }
 }

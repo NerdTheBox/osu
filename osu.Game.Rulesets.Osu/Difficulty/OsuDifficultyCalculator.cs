@@ -107,6 +107,12 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 
             double starRating = calculateStarRating(basePerformance);
 
+            List<double> RhythmCounts = speed.CountRhythmfulNotes();
+            double notesAlternating = RhythmCounts[0];
+            double notesRhythm = RhythmCounts[1];
+            double notesAlternatingAndRhythm = RhythmCounts[2];
+            double rhythmAverage = Math.Sqrt(RhythmCounts[3]);
+
             OsuDifficultyAttributes attributes = new OsuDifficultyAttributes
             {
                 StarRating = starRating,
@@ -124,6 +130,11 @@ namespace osu.Game.Rulesets.Osu.Difficulty
                 AimTopWeightedSliderFactor = aimTopWeightedSliderFactor,
                 SpeedTopWeightedSliderFactor = speedTopWeightedSliderFactor,
                 MaxCombo = beatmap.GetMaxCombo(),
+                MapLength = beatmap.CalculatePlayableLength(),
+                NotesAlternating = notesAlternating,
+                NotesRhythm = notesRhythm,
+                NotesAlternatingAndRhythm = notesAlternatingAndRhythm,
+                RhythmAverage = rhythmAverage,
                 HitCircleCount = hitCircleCount,
                 SliderCount = sliderCount,
                 SpinnerCount = spinnerCount,
