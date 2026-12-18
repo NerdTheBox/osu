@@ -423,8 +423,15 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 
             // Scale the reading value with accuracy _harshly_.
             readingValue *= DiffUtils.Pow(accuracy, 3);
-            // pp solved ?
-            readingValue *= DiffUtils.Pow(attributes.RhythmAverage, 3) / 1.3;
+
+            // TODO: this produces some cool stuff but is extremely stupid for a whole bunch of reasons
+            // 1: rhythmaverage was intended for acc pp and so ignores sliders if there's no slideracc, which we don't want in this case
+            // 2: directly using the average is liable for a whole bunch of non-monotonicness problems
+            // 3: just look at it
+            /*if (!double.IsNaN(attributes.RhythmAverage)) 
+            {
+                readingValue *= DiffUtils.Pow(attributes.RhythmAverage, 3) / 1.3;
+            }*/
 
             return readingValue;
         }
