@@ -423,6 +423,8 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 
             // Scale the reading value with accuracy _harshly_.
             readingValue *= DiffUtils.Pow(accuracy, 3);
+            // pp solved ?
+            readingValue *= DiffUtils.Pow(attributes.RhythmAverage, 3) / 1.3;
 
             return readingValue;
         }
