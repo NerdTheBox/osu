@@ -245,7 +245,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 
             double speedDifficulty = attributes.SpeedDifficulty * calculateSpeedHighDeviationNerf(attributes);
 
-            double speedValue = DifficultyToPerformance(speedDifficulty);
+            double speedValue = DifficultyToPerformance(speedDifficulty) * 1.3;
 
             if (effectiveMissCount > 0)
             {
@@ -265,10 +265,13 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             double effectiveHitWindow = DiffUtils.SQRT2 * 20 * DiffUtils.Pow(4 / speedDifficulty, 0.35);
 
             // Find the proportion of 300s on speed notes assuming the hit window was the effective hit window.
-            double effectiveAccuracy = DiffUtils.ProbabilityNormal(effectiveHitWindow, (double)speedDeviation);
+            // double effectiveAccuracy = DiffUtils.ProbabilityNormal(effectiveHitWindow, (double)speedDeviation);
 
-            // Scale speed value by normalized accuracy.
-            speedValue *= DiffUtils.Pow(effectiveAccuracy, 2);
+            // The higher it is, the less cleanly the map was played relative to the difficulty
+            double inaccuracyCoefficient = speedDifficulty * (double)speedDeviation / 2.4;
+            // Nerf speed difficulty accordingly
+            double speedNerf = 1 + (DiffUtils.Pow(1.1, inaccuracyCoefficient) / 20);
+            speedValue = speedValue / speedNerf;
 
             return speedValue;
         }
@@ -307,13 +310,14 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             // The bounds span 5-6 powers of two, so 20 iterations gets us within 1 part in 2^14 or 2^15, plenty precise
             for (int i = 0; i < 20; i++) 
             {
-                observedProbabilityToGet = DiffUtils.CumulativeBinomialDist(nonGreats, amountHitObjectsWithAccuracy, ((lowerBound + upperBound) / 2));
+                double checking = (lowerBound + upperBound) / 2;
+                observedProbabilityToGet = DiffUtils.CumulativeBinomialDist(nonGreats, amountHitObjectsWithAccuracy, checking);
                 // If it's more unlikely than we think it should be, then 100s are too common, so our estimate is too high
                 if (observedProbabilityToGet < probabilityToGet)
                 {
-                    upperBound = ((lowerBound + upperBound) / 2);
+                    upperBound = checking;
                 } else {
-                    lowerBound = ((lowerBound + upperBound) / 2);
+                    lowerBound = checking;
                 }
 
             }
@@ -380,7 +384,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 
             double densityMultiplier = Math.Max(approachRateInMs, 300) / 300;
             densityMultiplier = Math.Log(densityMultiplier, 2);
-            if (score.Mods.Any(m => m is OsuModHidden))
+            if (mods.Any(m => m is OsuModHidden))
             {
                 estimatedUnstableRate /= 1 + (densityMultiplier / 11);
             } else {

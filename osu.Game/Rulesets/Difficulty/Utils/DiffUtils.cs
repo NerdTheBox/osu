@@ -80,13 +80,13 @@ namespace osu.Game.Rulesets.Difficulty.Utils
         public static double GaussianCurve(double x, double mean, double width, double height = 1.0) => height * Math.Exp(-0.5 * (Pow(x - mean, 2) / Pow(width, 2)));
 
         /// <summary>
-        /// Calculates the binomial distribution (https://en.wikipedia.org/wiki/Binomial_distribution).
+        /// Calculates the logarithm of the binomial distribution (https://en.wikipedia.org/wiki/Binomial_distribution).
         /// </summary>
         /// <param name="successes">Maximum number of successes</param>
         /// <param name="trials">Number of trials</param>
         /// <param name="probSuccess">Probability of each trial being a success</param>
-        /// <returns>The cumulative probability of seeing exactly "successes" successes</returns>
-        public static double BinomialDist(int successes, int trials, double probSuccess) 
+        /// <returns>The log of the cumulative probability of seeing exactly "successes" successes</returns>
+        public static double LogBinomialDist(int successes, int trials, double probSuccess) 
         {
             if (successes < 0) return 0.0;
             if (successes > trials) return 0.0;
@@ -102,7 +102,7 @@ namespace osu.Game.Rulesets.Difficulty.Utils
             }
             double logProb = logCombinations + successes * Math.Log(probSuccess) + (trials - successes) * Math.Log(1.0 - probSuccess);
         
-            return Math.Min(1.0, Math.Exp(logProb));
+            return Math.Min(0.0, logProb);
         }
 
         /// <summary>
@@ -121,7 +121,20 @@ namespace osu.Game.Rulesets.Difficulty.Utils
             // Since we already know successes <= trials
             if (probSuccess >= 1.0) return 0.0;
 
-            double currentProb = BinomialDist(successes, trials, probSuccess);
+            double currentProb = LogBinomialDist(successes, trials, probSuccess);
+
+            // In extreme cases, this can return a number too small to fit in a double once raised.
+            if (currentProb < -700.0) 
+            {
+                double mostLikelySuccesses = probSuccess * trials;
+                if (successes < mostLikelySuccesses) {
+                    // If we are already below the most likely cases, than the lower cases will have even tinier probabilities, and we can just return 0
+                    return 0;
+                }
+                // If not then that means we're way above the most likely cases, and can return 1
+                return 1;
+            }
+            currentProb = Math.Exp(currentProb);
             double cdf = currentProb;
             double ratio = probSuccess / (1.0 - probSuccess);
 
