@@ -5,13 +5,13 @@ using System.Collections.Generic;
 using System.Linq;
 using osu.Game.Rulesets.Difficulty.Aggregation;
 using osu.Game.Rulesets.Difficulty.Preprocessing;
+using osu.Game.Rulesets.Mods;
+using osu.Game.Rulesets.Osu.Difficulty.Preprocessing;
+using osu.Game.Rulesets.Osu.Objects;
 using osu.Game.Rulesets.Difficulty.Skills;
 using osu.Game.Rulesets.Difficulty.Utils;
-using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Osu.Difficulty.Evaluators.Speed;
-using osu.Game.Rulesets.Osu.Difficulty.Preprocessing;
 using osu.Game.Rulesets.Osu.Mods;
-using osu.Game.Rulesets.Osu.Objects;
 
 namespace osu.Game.Rulesets.Osu.Difficulty.Skills
 {
@@ -26,7 +26,10 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Skills
         private int alternatingCombo = 0;
         private double minAlternatingInCombo = 2.0;
 
-        private double currentStrain;
+        private double currentBurstStrain;
+        private double currentStaminaStrain;
+        private double currentRhythm;
+
         private double harmonicWeightSum;
 
         public Speed(Mod[] mods)
@@ -34,24 +37,33 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Skills
         {
         }
 
-        private double strainDecay(double ms) => DiffUtils.Pow(0.3, ms / 1000);
+        private double strainDecayBurst(double ms) => DiffUtils.Pow(0.3, ms / 1000);
+        private double strainDecayStamina(double ms) => DiffUtils.Pow(0.1, DiffUtils.Pow(ms / 1000, 2.5) * 2.75);
 
         protected override double ProcessInternal(DifficultyHitObject current)
         {
-            const double skill_multiplier = 66.2;
+            const double total_multiplier = 1.0;
+            const double burst_multiplier = 0.985;
+            const double stamina_multiplier = 0.043;
             OsuDifficultyHitObject currDiffObject = (OsuDifficultyHitObject)current;
 
             if (Mods.Any(m => m is OsuModRelax))
                 return 0;
 
-            double decay = strainDecay(currDiffObject.AdjustedDeltaTime);
+            double burstDifficulty = adjustDifficulty(SpeedEvaluator.EvaluateDifficultyOf(current));
+            double staminaDifficulty = adjustDifficulty(StaminaEvaluator.EvaluateDifficultyOf(current));
+            double rhythmDifficulty = RhythmEvaluator.EvaluateDifficultyOf(current);
 
-            currentStrain *= decay;
-            currentStrain += calculateAdjustedDifficulty(current) * (1 - decay) * skill_multiplier;
+            currentRhythm = rhythmDifficulty;
 
-            double currentRhythm = RhythmEvaluator.EvaluateDifficultyOf(current);
+            currentBurstStrain *= strainDecayBurst(((OsuDifficultyHitObject)current).AdjustedDeltaTime);
+            currentBurstStrain += burstDifficulty * burst_multiplier;
 
-            double totalStrain = currentStrain * currentRhythm;
+            currentStaminaStrain *= strainDecayStamina(((OsuDifficultyHitObject)current).AdjustedDeltaTime);
+            currentStaminaStrain += staminaDifficulty * stamina_multiplier;
+
+            double totalValue = (currentBurstStrain * currentRhythm +
+                                 currentStaminaStrain) * total_multiplier;
 
             // Acc pp assumes that you are singletapping everything you can, only alternating when necessary.
             // However, you generally aren't fluent at singletapping with both fingers, which means that if you have to alternate for a section, you need to return to your original finger.
@@ -86,15 +98,13 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Skills
             }
 
             if (current.BaseObject is Slider)
-                sliderStrains.Add(totalStrain);
+                sliderStrains.Add(totalValue);
 
-            return totalStrain;
+            return totalValue;
         }
 
-        private double calculateAdjustedDifficulty(DifficultyHitObject current)
+        private double adjustDifficulty(double difficulty)
         {
-            double difficulty = SpeedEvaluator.EvaluateDifficultyOf(current);
-
             if (Mods.Any(m => m is OsuModAutopilot))
                 difficulty *= 0.5;
 
