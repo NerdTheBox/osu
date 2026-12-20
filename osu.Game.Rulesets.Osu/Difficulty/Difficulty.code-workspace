@@ -5,6 +5,9 @@
 		},
 		{
 			"path": "../../osu.Game.Benchmarks/Properties"
+		},
+		{
+			"path": "../../../osu-tools/PerformanceCalculatorGUI/Screens/ObjectInspection"
 		}
 	],
 	"settings": {}

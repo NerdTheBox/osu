@@ -102,6 +102,12 @@ namespace osu.Game.Rulesets.Osu.Difficulty
         [JsonProperty("notes_alternating")]
         public double NotesAlternating { get; set; }
 
+        [JsonProperty("notes_half_rhythm")]
+        public double NotesHalfRhythm { get; set; }
+
+        [JsonProperty("notes_alternating_and_half_rhythm")]
+        public double NotesAlternatingAndHalfRhythm { get; set; }
+
         [JsonProperty("notes_rhythm")]
         public double NotesRhythm { get; set; }
 

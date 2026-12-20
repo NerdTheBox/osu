@@ -27,7 +27,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
         
         // How much of a boost do they give to accuracy pp
         public const double ALTERNATINGNESS_POWER = 0.06;
-        public const double RHYTHMNESS_POWER = 0.35;
+        public const double RHYTHMNESS_POWER = 0.5;
 
 
         private const float maximum_slider_radius = NORMALISED_RADIUS * 2.4f;
@@ -489,6 +489,44 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
                 }
                 // Third, the sliderhead might evenly divide the prior object's start and the current object
                 deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(AdjustedDeltaTime - lastDifficultyObject.AdjustedDeltaTime));
+            }
+
+            // But wait, if a rhythm change has been detected, check to see if it's actually just a change by a factor of two, 1/2 to 1/4 or whatever.
+            // These are the most common and easiest kind of change and we want to nerf those
+            // We now have to run every check again but twice for the *2 and /2 cases weeeeee
+            if (deltaDeltaTime >= FULL_RHYTHM_CHANGE)
+            {
+                deltaDeltaTime = 999;
+                if (LastObject is not Slider prevSlider)
+                {
+                    if (lastLastObject is not Slider prevprevSlider)
+                    {
+                        deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(AdjustedDeltaTime * 2 - lastDifficultyObject.AdjustedDeltaTime));
+                        deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(AdjustedDeltaTime / 2 - lastDifficultyObject.AdjustedDeltaTime));
+                    } else {
+                        deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(AdjustedDeltaTime * 2 - lastDifficultyObject.AdjustedDeltaTime));
+                        deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(AdjustedDeltaTime / 2 - lastDifficultyObject.AdjustedDeltaTime));
+                        deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(AdjustedDeltaTime * 2 - lastDifficultyObject.LastObjectEndDeltaTime));
+                        deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(AdjustedDeltaTime / 2 - lastDifficultyObject.LastObjectEndDeltaTime));
+                    }
+                } else {
+                    double sliderDuration = (AdjustedDeltaTime - LastObjectEndDeltaTime);
+                    deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(sliderDuration * 2 - LastObjectEndDeltaTime));
+                    deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(sliderDuration / 2 - LastObjectEndDeltaTime));
+                    if (prevSlider.RepeatCount > 0) 
+                    {
+                        double sliderDurationPerRepeat = sliderDuration / (prevSlider.RepeatCount + 1);
+                        deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(sliderDurationPerRepeat * 2 - LastObjectEndDeltaTime));
+                        deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(sliderDurationPerRepeat / 2 - LastObjectEndDeltaTime));
+                    }
+                    deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(AdjustedDeltaTime * 2 - lastDifficultyObject.AdjustedDeltaTime));
+                    deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(AdjustedDeltaTime / 2 - lastDifficultyObject.AdjustedDeltaTime));
+                }
+                // If we found a match, we consider it half a rhythm change
+                if (deltaDeltaTime < FULL_RHYTHM_CHANGE)
+                {
+                    deltaDeltaTime = (deltaDeltaTime + FULL_RHYTHM_CHANGE) / 2;
+                }
             }
 
             Rhythmness = 1 + DiffUtils.ReverseLerp(deltaDeltaTime, 0, FULL_RHYTHM_CHANGE) * RHYTHMNESS_POWER;

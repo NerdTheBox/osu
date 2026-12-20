@@ -109,9 +109,11 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 
             List<double> RhythmCounts = speed.CountRhythmfulNotes();
             double notesAlternating = RhythmCounts[0];
-            double notesRhythm = RhythmCounts[1];
-            double notesAlternatingAndRhythm = RhythmCounts[2];
-            double rhythmAverage = Math.Sqrt(RhythmCounts[3]);
+            double notesHalfRhythm = RhythmCounts[1];
+            double notesAlternatingAndHalfRhythm = RhythmCounts[2];
+            double notesRhythm = RhythmCounts[3];
+            double notesAlternatingAndRhythm = RhythmCounts[4];
+            double rhythmAverage = Math.Sqrt(RhythmCounts[5]);
 
             OsuDifficultyAttributes attributes = new OsuDifficultyAttributes
             {
@@ -132,6 +134,8 @@ namespace osu.Game.Rulesets.Osu.Difficulty
                 MaxCombo = beatmap.GetMaxCombo(),
                 MapLength = beatmap.CalculatePlayableLength(),
                 NotesAlternating = notesAlternating,
+                NotesHalfRhythm = notesHalfRhythm,
+                NotesAlternatingAndHalfRhythm = notesAlternatingAndHalfRhythm,
                 NotesRhythm = notesRhythm,
                 NotesAlternatingAndRhythm = notesAlternatingAndRhythm,
                 RhythmAverage = rhythmAverage,

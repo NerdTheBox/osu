@@ -269,7 +269,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             speedValue *= effectiveAccuracy * effectiveAccuracy;
 
             /*// The higher it is, the less cleanly the map was played relative to the difficulty
-            double inaccuracyCoefficient = speedDifficulty * (double)speedDeviation / 2.4;
+            double inaccuracyCoefficient = speedDifficulty * (double)speedDeviation / 2;
             // Nerf speed difficulty accordingly
             double speedNerf = 1 + (DiffUtils.Pow(1.1, inaccuracyCoefficient) / 20);
             speedValue *= 1.3 / speedNerf;*/
@@ -343,8 +343,11 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 
             // 0.02 buffer because often notes get 1.01 rhythmness from the bpm not lining up into milliseconds which pushes alternated notes into instead being counted as a third of a rhythm note
             double alternatingnessMultiplier = 1 + alternatingnessPower + 0.02;
+            double halfRhythmMultiplier = 1 + (rhythmnessPower / 2) + 0.02;
+            double altAndHalfRhythmMultiplier = (1 + alternatingnessPower) * (1 + (rhythmnessPower / 2)) + 0.02;
+            // Not needed when rhythm's already maxed out
             double rhythmnessMultiplier = 1 + rhythmnessPower;
-            double altAndRhythmMultiplier = (1 + rhythmnessPower) * (1 + alternatingnessPower);
+            double altAndRhythmMultiplier = (1 + alternatingnessPower) * (1 + rhythmnessPower);
 
             // Binary searching again.
             // This can't be lower than the case where every note gets max deviation bonus
@@ -352,7 +355,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             // And can't be higher than the case where no note gets any bonus. 0.001 fudge factors to account for imprecision in previous search
             upperBound = estimatedUnstableRate * 1.001;
             double observedNonGreats = 0;
-            double rhythmlessNotes = amountHitObjectsWithAccuracy - attributes.NotesAlternating - attributes.NotesRhythm - attributes.NotesAlternatingAndRhythm;
+            double rhythmlessNotes = amountHitObjectsWithAccuracy - attributes.NotesAlternating - attributes.NotesHalfRhythm - attributes.NotesAlternatingAndHalfRhythm - attributes.NotesRhythm - attributes.NotesAlternatingAndRhythm;
             // The bounds are tight, so only 15 iterations are needed to get roughly within 1 part in 100,000
             for (int i = 0; i < 15; i++) 
             {
@@ -360,6 +363,8 @@ namespace osu.Game.Rulesets.Osu.Difficulty
                 double currentURGuess = (lowerBound + upperBound) / 2;
                 observedNonGreats += rhythmlessNotes * DiffUtils.Erfc(((10 * greatHitWindow) / currentURGuess) / DiffUtils.SQRT2);
                 observedNonGreats += attributes.NotesAlternating * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * alternatingnessMultiplier)) / DiffUtils.SQRT2);
+                observedNonGreats += attributes.NotesHalfRhythm * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * halfRhythmMultiplier)) / DiffUtils.SQRT2);
+                observedNonGreats += attributes.NotesAlternatingAndHalfRhythm * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * altAndHalfRhythmMultiplier)) / DiffUtils.SQRT2);
                 observedNonGreats += attributes.NotesRhythm * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * rhythmnessMultiplier)) / DiffUtils.SQRT2);
                 observedNonGreats += attributes.NotesAlternatingAndRhythm * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * altAndRhythmMultiplier)) / DiffUtils.SQRT2);
                 // If there are more 100s then there should be, we need to lower our UR guess

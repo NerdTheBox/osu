@@ -171,7 +171,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Skills
         {
             // Array which holds the number of notes falling into each category (alternating, rhythm, altAndRhythm)
             List<double> RhythmCounts = new List<double>();
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < 5; i++) {
                 RhythmCounts.Add(0.0);
             }
 
@@ -179,8 +179,11 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Skills
             double alternatingnessPower = OsuDifficultyHitObject.ALTERNATINGNESS_POWER;
             // 0.02 buffer because often notes get 1.01 rhythmness from the bpm not lining up into milliseconds which pushes alternated notes into instead being counted as a third of a rhythm note
             double alternatingnessMultiplier = 1 + alternatingnessPower + 0.02;
+            double halfRhythmMultiplier = 1 + (rhythmnessPower / 2) + 0.02;
+            double altAndHalfRhythmMultiplier = (1 + alternatingnessPower) * (1 + (rhythmnessPower / 2)) + 0.02;
+            // Not needed when rhythm's already maxed out
             double rhythmnessMultiplier = 1 + rhythmnessPower;
-            double altAndRhythmMultiplier = (1 + rhythmnessPower) * (1 + alternatingnessPower);
+            double altAndRhythmMultiplier = (1 + alternatingnessPower) * (1 + rhythmnessPower);
 
             foreach(double accDifficulty in accuracyStrains)
             {
@@ -190,20 +193,36 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Skills
                     {
                         double notesPerNote = ((accDifficulty * accDifficulty) - 1) / ((alternatingnessMultiplier * alternatingnessMultiplier) - 1);
                         RhythmCounts[0] = RhythmCounts[0] + notesPerNote;
-                    } else if (accDifficulty <= rhythmnessMultiplier) {
-                        double notesPerNote = ((accDifficulty * accDifficulty) - 1) / ((rhythmnessMultiplier * rhythmnessMultiplier) - 1);
+                    } 
+                    else if (accDifficulty <= halfRhythmMultiplier) 
+                    {
+                        double notesPerNote = ((accDifficulty * accDifficulty) - 1) / ((halfRhythmMultiplier * halfRhythmMultiplier) - 1);
                         RhythmCounts[1] = RhythmCounts[1] + notesPerNote;
-                    } else {
-                        double notesPerNote = ((accDifficulty * accDifficulty) - 1) / ((altAndRhythmMultiplier * altAndRhythmMultiplier) - 1);
+                    } 
+                    else if (accDifficulty <= altAndHalfRhythmMultiplier) 
+                    {
+                        double notesPerNote = ((accDifficulty * accDifficulty) - 1) / ((altAndHalfRhythmMultiplier * altAndHalfRhythmMultiplier) - 1);
                         RhythmCounts[2] = RhythmCounts[2] + notesPerNote;
+                    } 
+                    else if (accDifficulty <= rhythmnessMultiplier) 
+                    {
+                        double notesPerNote = ((accDifficulty * accDifficulty) - 1) / ((rhythmnessMultiplier * rhythmnessMultiplier) - 1);
+                        RhythmCounts[3] = RhythmCounts[3] + notesPerNote;
+                    } 
+                    else 
+                    {
+                        double notesPerNote = ((accDifficulty * accDifficulty) - 1) / ((altAndRhythmMultiplier * altAndRhythmMultiplier) - 1);
+                        RhythmCounts[4] = RhythmCounts[4] + notesPerNote;
                     }
                 }
             }
             // this rhythm average is not used anywhere, but it's helpful to look at in osutools
-            double rhythmlessNotes = accuracyStrains.Count - RhythmCounts[0] - RhythmCounts[1] - RhythmCounts[2];
+            double rhythmlessNotes = accuracyStrains.Count - RhythmCounts[0] - RhythmCounts[1] - RhythmCounts[2] - RhythmCounts[3] - RhythmCounts[4];
             double rhythmAverage = rhythmlessNotes + (RhythmCounts[0] * (alternatingnessMultiplier * alternatingnessMultiplier));
-            rhythmAverage += (RhythmCounts[1] * (rhythmnessMultiplier * rhythmnessMultiplier));
-            rhythmAverage += (RhythmCounts[2] * (altAndRhythmMultiplier * altAndRhythmMultiplier));
+            rhythmAverage += (RhythmCounts[1] * (halfRhythmMultiplier * halfRhythmMultiplier));
+            rhythmAverage += (RhythmCounts[2] * (altAndHalfRhythmMultiplier * altAndHalfRhythmMultiplier));
+            rhythmAverage += (RhythmCounts[3] * (rhythmnessMultiplier * rhythmnessMultiplier));
+            rhythmAverage += (RhythmCounts[4] * (altAndRhythmMultiplier * altAndRhythmMultiplier));
             rhythmAverage = (rhythmAverage / accuracyStrains.Count);
             RhythmCounts.Add(rhythmAverage);
             return RhythmCounts;
