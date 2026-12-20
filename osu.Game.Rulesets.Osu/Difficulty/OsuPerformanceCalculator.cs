@@ -245,7 +245,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 
             double speedDifficulty = attributes.SpeedDifficulty * calculateSpeedHighDeviationNerf(attributes);
 
-            double speedValue = DifficultyToPerformance(speedDifficulty) * 1.3;
+            double speedValue = DifficultyToPerformance(speedDifficulty);
 
             if (effectiveMissCount > 0)
             {
@@ -265,13 +265,14 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             double effectiveHitWindow = DiffUtils.SQRT2 * 20 * DiffUtils.Pow(4 / speedDifficulty, 0.35);
 
             // Find the proportion of 300s on speed notes assuming the hit window was the effective hit window.
-            // double effectiveAccuracy = DiffUtils.ProbabilityNormal(effectiveHitWindow, (double)speedDeviation);
+            double effectiveAccuracy = DiffUtils.ProbabilityNormal(effectiveHitWindow, (double)speedDeviation);
+            speedValue *= effectiveAccuracy * effectiveAccuracy;
 
-            // The higher it is, the less cleanly the map was played relative to the difficulty
+            /*// The higher it is, the less cleanly the map was played relative to the difficulty
             double inaccuracyCoefficient = speedDifficulty * (double)speedDeviation / 2.4;
             // Nerf speed difficulty accordingly
             double speedNerf = 1 + (DiffUtils.Pow(1.1, inaccuracyCoefficient) / 20);
-            speedValue = speedValue / speedNerf;
+            speedValue *= 1.3 / speedNerf;*/
 
             return speedValue;
         }
