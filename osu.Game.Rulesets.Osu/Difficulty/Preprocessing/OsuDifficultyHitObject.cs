@@ -27,7 +27,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
         
         // How much of a boost do they give to accuracy pp
         public const double ALTERNATINGNESS_POWER = 0.06;
-        public const double RHYTHMNESS_POWER = 0.5;
+        public const double RHYTHMNESS_POWER = 0.55;
 
 
         private const float maximum_slider_radius = NORMALISED_RADIUS * 2.4f;
@@ -413,7 +413,9 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
             //TODO: OBJECT TWO IS NOT CONSIDERED ALTERNATABLE EVEN IF IT SHOULD BE BECAUSE OBJECT ONE IS NOT CONSIDERED A DIFFICULTY HIT OBJECT
             //TODO: AUTOCOMPLETE SPINNERS EXIST 
             //TODO: SPUNOUT EXISTS
-
+            
+            //TODO: FULLY FIX POSSESSION!!!!
+            
             // How many milliseconds of difference is enough to be considered a rhythm change
             const int FULL_RHYTHM_CHANGE = 20;
 

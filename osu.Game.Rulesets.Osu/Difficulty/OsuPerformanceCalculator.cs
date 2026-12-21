@@ -295,9 +295,11 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 
             // We take a statistical approach, assuming you've been retrying the map for one hour trying to get the known accuracy or better
             double lengthSecs = attributes.MapLength / (1000 * clockRate);
+            // Saved in its own variable to be reused later
+            double naiveProbabilityToGet = lengthSecs / (3600 + lengthSecs);
             // Not only do short maps allow you to get proportionately more attempts in, 
             // but more attempts means you're likely retrying earlier into the map, making the map effectively even shorter
-            double retriability = (-1 * (Math.Log(lengthSecs / (3600 + lengthSecs), 2))) + 1;
+            double retriability = (-1 * (Math.Log(naiveProbabilityToGet, 2))) + 1;
             lengthSecs = lengthSecs / retriability;
             double probabilityToGet = lengthSecs / (3600 + lengthSecs);
 
@@ -337,10 +339,12 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             // (This is an approximation of what we'd ideally like to know, the UR where we have the probability of 
             // getting at most the observed nonGreats, like we did to start. Something to potentially be improved upon)
 
-
             double alternatingnessPower = OsuDifficultyHitObject.ALTERNATINGNESS_POWER;
             double rhythmnessPower = OsuDifficultyHitObject.RHYTHMNESS_POWER;
-
+            // Rhythms are easier on short maps because you're more able to memorize the tricky parts, so we slightly nerf rhythmness depending on length
+            // Naive probability more correct here since quicker retries isn't helpful for memorization apart from the very beginning
+            rhythmnessPower = rhythmnessPower + (Math.Log(naiveProbabilityToGet) / 100);
+            
             // 0.02 buffer because often notes get 1.01 rhythmness from the bpm not lining up into milliseconds which pushes alternated notes into instead being counted as a third of a rhythm note
             double alternatingnessMultiplier = 1 + alternatingnessPower + 0.02;
             double halfRhythmMultiplier = 1 + (rhythmnessPower / 2) + 0.02;
@@ -352,21 +356,24 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             // Binary searching again.
             // This can't be lower than the case where every note gets max deviation bonus
             lowerBound = estimatedUnstableRate / (altAndRhythmMultiplier + 0.001);
-            // And can't be higher than the case where no note gets any bonus. 0.001 fudge factors to account for imprecision in previous search
+            // And can't be higher than the case where no note gets any bonus. 0.001 fudge factors to be safe
             upperBound = estimatedUnstableRate * 1.001;
             double observedNonGreats = 0;
             double rhythmlessNotes = amountHitObjectsWithAccuracy - attributes.NotesAlternating - attributes.NotesHalfRhythm - attributes.NotesAlternatingAndHalfRhythm - attributes.NotesRhythm - attributes.NotesAlternatingAndRhythm;
+
             // The bounds are tight, so only 15 iterations are needed to get roughly within 1 part in 100,000
             for (int i = 0; i < 15; i++) 
             {
                 observedNonGreats = 0;
                 double currentURGuess = (lowerBound + upperBound) / 2;
+
                 observedNonGreats += rhythmlessNotes * DiffUtils.Erfc(((10 * greatHitWindow) / currentURGuess) / DiffUtils.SQRT2);
                 observedNonGreats += attributes.NotesAlternating * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * alternatingnessMultiplier)) / DiffUtils.SQRT2);
                 observedNonGreats += attributes.NotesHalfRhythm * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * halfRhythmMultiplier)) / DiffUtils.SQRT2);
                 observedNonGreats += attributes.NotesAlternatingAndHalfRhythm * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * altAndHalfRhythmMultiplier)) / DiffUtils.SQRT2);
                 observedNonGreats += attributes.NotesRhythm * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * rhythmnessMultiplier)) / DiffUtils.SQRT2);
                 observedNonGreats += attributes.NotesAlternatingAndRhythm * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * altAndRhythmMultiplier)) / DiffUtils.SQRT2);
+
                 // If there are more 100s then there should be, we need to lower our UR guess
                 if (observedNonGreats > expectedNonGreats)
                 {
@@ -374,7 +381,6 @@ namespace osu.Game.Rulesets.Osu.Difficulty
                 } else {
                     lowerBound = ((lowerBound + upperBound) / 2);
                 }
-
             }
             estimatedUnstableRate = ((lowerBound + upperBound) / 2);
 
