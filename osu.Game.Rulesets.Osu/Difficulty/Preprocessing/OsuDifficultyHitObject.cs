@@ -456,17 +456,19 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
                 // It's still slightly broken because the note following the doubletap gets a full rhythm change when it shouldn't necessarily...
             }
 
-            if (lastLastObject is Spinner lastlastSpinner)
-            {
-                Rhythmness = 1 + RHYTHMNESS_POWER;
-                return; 
-            }
-
             // We are now free from the edge case mines, there are two preceding objects of which neither are spinners, and we can start determining rhythm
             // The idea is just to look at the last two notes, store the difference in deltatimes in deltaDeltaTime, and determine whether the rhythm has changed
             // What makes this a bit complicated is that sliderends are considered helpful for you to anchor your rhythm, so there are more possibilities to check
             if (LastObject is not Slider lastSlider)
             {
+                // Just kidding one more edge case is this check, which in a kind world would be before this big if statement.
+                // It's possible under circumstances for the statement to output no rhythm change no matter what the lastlastobject is.
+                // That means putting this earlier would be incorrect in that scenario so bleh
+                if (lastLastObject is Spinner lastlastSpinner)
+                {
+                    Rhythmness = 1 + RHYTHMNESS_POWER;
+                    return; 
+                }
                 if (lastLastObject is not Slider lastlastSlider)
                 {
                     // Circle circle case is straightforward
@@ -478,7 +480,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
                     deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(AdjustedDeltaTime - lastDifficultyObject.LastObjectEndDeltaTime));
                 }
             } else {
-                // (object) Slider case needs three checks but doesn't need to be broken down further
+                // (object) Slider case needs three and a half checks but doesn't need to be broken down further
                 // First, the sliderend might evenly divide the sliderhead and current object, which is considered not a rhythm change
                 double sliderDuration = (AdjustedDeltaTime - LastObjectEndDeltaTime);
                 deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(sliderDuration - LastObjectEndDeltaTime));
@@ -488,6 +490,13 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
                     // Check if the sliderend evenly divides the last sliderrepeat and the current object 
                     double sliderDurationPerRepeat = sliderDuration / (lastSlider.RepeatCount + 1);
                     deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(sliderDurationPerRepeat - LastObjectEndDeltaTime));
+                }
+                // That was the scenario where this can output no change no matter the lastlastobject by the way! That means that
+                // And a half, we gotta check for spinner again
+                if (lastLastObject is Spinner lastlastSpinner && deltaDeltaTime >= MIN_DELTA_TIME)
+                {
+                    Rhythmness = 1 + RHYTHMNESS_POWER;
+                    return; 
                 }
                 // Third, the sliderhead might evenly divide the prior object's start and the current object
                 deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(AdjustedDeltaTime - lastDifficultyObject.AdjustedDeltaTime));
@@ -501,6 +510,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
                 deltaDeltaTime = 999;
                 if (LastObject is not Slider prevSlider)
                 {
+                    // At least we get to skip the spinner checks
                     if (lastLastObject is not Slider prevprevSlider)
                     {
                         deltaDeltaTime = Math.Min(deltaDeltaTime, Math.Abs(AdjustedDeltaTime * 2 - lastDifficultyObject.AdjustedDeltaTime));
