@@ -361,18 +361,18 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             double observedNonGreats = 0;
             double rhythmlessNotes = amountHitObjectsWithAccuracy - attributes.NotesAlternating - attributes.NotesHalfRhythm - attributes.NotesAlternatingAndHalfRhythm - attributes.NotesRhythm - attributes.NotesAlternatingAndRhythm;
 
-            // The bounds are tight, so only 15 iterations are needed to get roughly within 1 part in 100,000
-            for (int i = 0; i < 15; i++) 
+            // The bounds are tight, so only 16 iterations are needed to get roughly within 1 part in 100,000
+            for (int i = 0; i < 16; i++) 
             {
                 observedNonGreats = 0;
                 double currentURGuess = (lowerBound + upperBound) / 2;
 
-                observedNonGreats += rhythmlessNotes * DiffUtils.Erfc(((10 * greatHitWindow) / currentURGuess) / DiffUtils.SQRT2);
-                observedNonGreats += attributes.NotesAlternating * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * alternatingnessMultiplier)) / DiffUtils.SQRT2);
-                observedNonGreats += attributes.NotesHalfRhythm * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * halfRhythmMultiplier)) / DiffUtils.SQRT2);
-                observedNonGreats += attributes.NotesAlternatingAndHalfRhythm * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * altAndHalfRhythmMultiplier)) / DiffUtils.SQRT2);
-                observedNonGreats += attributes.NotesRhythm * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * rhythmnessMultiplier)) / DiffUtils.SQRT2);
-                observedNonGreats += attributes.NotesAlternatingAndRhythm * DiffUtils.Erfc(((10 * greatHitWindow) / (currentURGuess * altAndRhythmMultiplier)) / DiffUtils.SQRT2);
+                observedNonGreats += rhythmlessNotes * (1 - DiffUtils.ProbabilityNormal(10 * greatHitWindow, currentURGuess));
+                observedNonGreats += attributes.NotesAlternating * (1 - DiffUtils.ProbabilityNormal(10 * greatHitWindow, currentURGuess * alternatingnessMultiplier));
+                observedNonGreats += attributes.NotesHalfRhythm * (1 - DiffUtils.ProbabilityNormal(10 * greatHitWindow, currentURGuess * halfRhythmMultiplier));
+                observedNonGreats += attributes.NotesAlternatingAndHalfRhythm * (1 - DiffUtils.ProbabilityNormal(10 * greatHitWindow, currentURGuess * altAndHalfRhythmMultiplier));
+                observedNonGreats += attributes.NotesRhythm * (1 - DiffUtils.ProbabilityNormal(10 * greatHitWindow, currentURGuess * rhythmnessMultiplier));
+                observedNonGreats += attributes.NotesAlternatingAndRhythm * (1 - DiffUtils.ProbabilityNormal(10 * greatHitWindow, currentURGuess * altAndRhythmMultiplier));
 
                 // If there are more 100s then there should be, we need to lower our UR guess
                 if (observedNonGreats > expectedNonGreats)
