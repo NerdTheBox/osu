@@ -65,6 +65,8 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Skills
             double totalValue = (currentBurstStrain * currentRhythm +
                                  currentStaminaStrain) * total_multiplier;
 
+            currDiffObject.computeRhythmnessAndAlternatingness();
+
             // Acc pp assumes that you are singletapping everything you can, only alternating when necessary.
             // However, you generally aren't fluent at singletapping with both fingers, which means that if you have to alternate for a section, you need to return to your original finger.
             // This means that you should always have an even number of alternates in a row. If there's an odd number, this code makes the next note considered an alternate.

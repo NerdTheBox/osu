@@ -149,8 +149,6 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
             AdjustedDeltaTime = Math.Max(DeltaTime, MIN_DELTA_TIME);
             LastObjectEndDeltaTime = Previous() is DifficultyHitObject last ? Math.Max(StartTime - last.EndTime, MIN_DELTA_TIME) : AdjustedDeltaTime;
 
-
-            computeRhythmnessAndAlternatingness();
             computeSliderCursorPosition(clockRate);
             setDistances();
         }
@@ -411,8 +409,6 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
         public void computeRhythmnessAndAlternatingness()
         {
             //TODO: OBJECT TWO IS NOT CONSIDERED ALTERNATABLE EVEN IF IT SHOULD BE BECAUSE OBJECT ONE IS NOT CONSIDERED A DIFFICULTY HIT OBJECT
-            //TODO: AUTOCOMPLETE SPINNERS EXIST 
-            //TODO: SPUNOUT EXISTS
                         
             // How many milliseconds of difference is enough to be considered a rhythm change
             const int FULL_RHYTHM_CHANGE = 20;

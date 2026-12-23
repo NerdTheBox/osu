@@ -188,8 +188,8 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             {
                 var current = beatmap.HitObjects[i];
 
-                // Skip instant spinners since they don't affect the difficulty in any way
-                if (current is Spinner spinner && spinner.SpinsRequired <= 0)
+                // Skip instant spinners or all spinners with spunout mod since they don't affect the difficulty in any way
+                if (current is Spinner spinner && (spinner.SpinsRequired <= 0 || mods.Any(m => m is OsuModSpunOut)))
                     continue;
 
                 if (previous != null)
