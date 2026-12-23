@@ -413,9 +413,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
             //TODO: OBJECT TWO IS NOT CONSIDERED ALTERNATABLE EVEN IF IT SHOULD BE BECAUSE OBJECT ONE IS NOT CONSIDERED A DIFFICULTY HIT OBJECT
             //TODO: AUTOCOMPLETE SPINNERS EXIST 
             //TODO: SPUNOUT EXISTS
-            
-            //TODO: FULLY FIX POSSESSION!!!!
-            
+                        
             // How many milliseconds of difference is enough to be considered a rhythm change
             const int FULL_RHYTHM_CHANGE = 20;
 
@@ -444,25 +442,32 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
                 return;
             }
 
-            // This check annoyingly has to be here so we don't return too early in the edge case of a spinner followed by an immediate fast doubletap
             double deltaDeltaTime = 999;
             if (DeltaTime < FULL_RHYTHM_CHANGE) 
             {
                 // Only matters for nerfing extremely close doubletaps, in terms of ranked maps it's basically just a targeted fix to https://osu.ppy.sh/beatmapsets/1691083
-                // Mathyu's score on [DIFFICULT] difficulty for example (https://osu.ppy.sh/scores/1687948418) would be ~50pp more without this
                 // Theoretically if people start streaming >750bpm this will become a problem but we should be good for a few more decades
                 deltaDeltaTime = DeltaTime; 
                 Alternatingness = 1 + DiffUtils.ReverseLerp(deltaDeltaTime, 0, FULL_RHYTHM_CHANGE) * ALTERNATINGNESS_POWER;
-                // It's still slightly broken because the note following the doubletap gets a full rhythm change when it shouldn't necessarily...
             }
 
-            // We are now free from the edge case mines, there are two preceding objects of which neither are spinners, and we can start determining rhythm
+            // We're not done because the first note of extremely fast doubletaps also shouldn't necessarily get a rhythm change
+            // What should ideally happen is to pretend like these doubletaps are actually one object since that's how you play them
+            // However it should also smoothly lerp into being treated like that to avoid pp snapping down when you increase speed slightly and other weirdness
+            // So it should calculate rhythmness normally, and then calculate rhythmness as though the last and lastlastobjects were different, and then weighted average those possibilities...
+            // That is too complicated to do for one ranked map. I am going to do this and leave hypothetical future rhythmful turbodoubletap maps underweighted. Whatever.
+            if (lastDifficultyObject.DeltaTime < FULL_RHYTHM_CHANGE)
+            {
+                deltaDeltaTime = lastDifficultyObject.DeltaTime; 
+            }
+
+            // We are now free from the edge case mines, there are two preceding objects with normal properties, and we can start determining rhythm
             // The idea is just to look at the last two notes, store the difference in deltatimes in deltaDeltaTime, and determine whether the rhythm has changed
             // What makes this a bit complicated is that sliderends are considered helpful for you to anchor your rhythm, so there are more possibilities to check
             if (LastObject is not Slider lastSlider)
             {
-                // Just kidding one more edge case is this check, which in a kind world would be before this big if statement.
-                // It's possible under circumstances for the statement to output no rhythm change no matter what the lastlastobject is.
+                // Just kidding one more edge case is this check, which in a kind world would be before this big if statement
+                // It's possible under circumstances for the statement to output no rhythm change no matter what the lastlastobject is
                 // That means putting this earlier would be incorrect in that scenario so bleh
                 if (lastLastObject is Spinner lastlastSpinner)
                 {
