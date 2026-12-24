@@ -295,7 +295,6 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 
             // We take a statistical approach, assuming you've been retrying the map for one hour trying to get the known accuracy or better
             double lengthSecs = attributes.MapLength / (1000 * clockRate);
-            // Saved in its own variable to be reused later
             double naiveProbabilityToGet = lengthSecs / (3600 + lengthSecs);
             // Not only do short maps allow you to get proportionately more attempts in, 
             // but more attempts means you're likely retrying earlier into the map, making the map effectively even shorter
@@ -342,8 +341,9 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             double alternatingnessPower = OsuDifficultyHitObject.ALTERNATINGNESS_POWER;
             double rhythmnessPower = OsuDifficultyHitObject.RHYTHMNESS_POWER;
             // Rhythms are easier on short maps because you're more able to memorize the tricky parts, so we slightly nerf rhythmness depending on length
-            // Naive probability more correct here since quicker retries isn't helpful for memorization apart from the very beginning
-            rhythmnessPower = rhythmnessPower + (Math.Log(naiveProbabilityToGet) / 100);
+            double memorizationTax = (double)amountHitObjectsWithAccuracy / (1000 + amountHitObjectsWithAccuracy);
+            memorizationTax = Math.Log(memorizationTax);
+            rhythmnessPower += memorizationTax / 50;
             
             // 0.02 buffer because often notes get 1.01 rhythmness from the bpm not lining up into milliseconds which pushes alternated notes into instead being counted as a third of a rhythm note
             double alternatingnessMultiplier = 1 + alternatingnessPower + 0.02;
@@ -396,6 +396,8 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 
             double densityMultiplier = Math.Max(approachRateInMs, 300) / 300;
             densityMultiplier = Math.Log(densityMultiplier, 2);
+            // Same reason as why we do it in rhythmness, reading is easier when you've memorized the map. This gets scaled harshly.
+            densityMultiplier *= (1.16 + memorizationTax / 6);
             if (mods.Any(m => m is OsuModHidden))
             {
                 estimatedUnstableRate /= 1 + (densityMultiplier / 11);
