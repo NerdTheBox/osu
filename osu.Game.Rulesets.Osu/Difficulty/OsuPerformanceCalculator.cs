@@ -329,6 +329,8 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             double stdevsToNonGreat = DiffUtils.ErfcInv(probabilityHitNonGreat) * DiffUtils.SQRT2;
             // Convert that to UR
             double estimatedUnstableRate = (greatHitWindow * 10) / stdevsToNonGreat;
+            Console.WriteLine();
+            Console.WriteLine(estimatedUnstableRate);
 
             // PHASE 2 begins: accounting for rhythm
             double expectedNonGreats = probabilityHitNonGreat * amountHitObjectsWithAccuracy;
@@ -340,10 +342,33 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 
             double alternatingnessPower = OsuDifficultyHitObject.ALTERNATINGNESS_POWER;
             double rhythmnessPower = OsuDifficultyHitObject.RHYTHMNESS_POWER;
+
+            // Nudges acc pp upwards if AR is low
+            // TODO: blinds exists for some reason
+            double approachRateInMs;
+            if (approachRate > 5) 
+            {
+                approachRateInMs = 1950 - (150 * approachRate);
+            } else {
+                approachRateInMs = 1800 - (120 * approachRate);
+            }
+            // TODO: yeag
+            double densityMultiplier = Math.Max(approachRateInMs, 300) / 300;
+            densityMultiplier = Math.Log(densityMultiplier, 2);
+            Console.WriteLine(densityMultiplier);
             // Rhythms are easier on short maps because you're more able to memorize the tricky parts, so we slightly nerf rhythmness depending on length
             double memorizationTax = (double)amountHitObjectsWithAccuracy / (1000 + amountHitObjectsWithAccuracy);
-            memorizationTax = Math.Log(memorizationTax);
-            rhythmnessPower += memorizationTax / 50;
+            // Returns 0 for anything below 19 objects
+            double percentNotMemorized = Math.Max(0.0, 4 + memorizationTax) / 4;
+            Console.WriteLine(percentNotMemorized);
+            double adjustedDensityMultiplier = densityMultiplier * percentNotMemorized;
+            if (mods.Any(m => m is OsuModHidden))
+            {
+                adjustedDensityMultiplier *= 1.5;
+            }
+            Console.WriteLine(adjustedDensityMultiplier);
+            rhythmnessPower += (adjustedDensityMultiplier / 12.5) - 0.05;
+            Console.WriteLine(rhythmnessPower);
             
             // 0.02 buffer because often notes get 1.01 rhythmness from the bpm not lining up into milliseconds which pushes alternated notes into instead being counted as a third of a rhythm note
             double alternatingnessMultiplier = 1 + alternatingnessPower + 0.02;
@@ -383,27 +408,12 @@ namespace osu.Game.Rulesets.Osu.Difficulty
                 }
             }
             estimatedUnstableRate = ((lowerBound + upperBound) / 2);
+            Console.WriteLine(estimatedUnstableRate);
 
-            // Nudges acc pp upwards if AR is low
-            // TODO: blinds exists for some reason
-            double approachRateInMs;
-            if (approachRate > 5) 
-            {
-                approachRateInMs = 1950 - (150 * approachRate);
-            } else {
-                approachRateInMs = 1800 - (120 * approachRate);
-            }
-
-            double densityMultiplier = Math.Max(approachRateInMs, 300) / 300;
-            densityMultiplier = Math.Log(densityMultiplier, 2);
-            // Same reason as why we do it in rhythmness, reading is easier when you've memorized the map. This gets scaled harshly.
-            densityMultiplier *= (1.16 + memorizationTax / 6);
-            if (mods.Any(m => m is OsuModHidden))
-            {
-                estimatedUnstableRate /= 1 + (densityMultiplier / 11);
-            } else {
-                estimatedUnstableRate /= 1 + (densityMultiplier / 19);
-            }
+            estimatedUnstableRate /= 1 + (densityMultiplier / 30);
+            Console.WriteLine(densityMultiplier);
+            Console.WriteLine(adjustedDensityMultiplier);
+            Console.WriteLine(estimatedUnstableRate);
 
             // Convert that to accuracy pp
             double magicScalingConstant = 47300000.0;
