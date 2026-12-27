@@ -356,8 +356,8 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             // Rhythms are easier on short maps because you're more able to memorize the tricky parts, so we slightly nerf rhythmness depending on length
             double memorizationTax = (double)amountHitObjectsWithAccuracy / (1000 + amountHitObjectsWithAccuracy);
             memorizationTax = Math.Log(memorizationTax);
-            // Returns 0 for anything below 7 objects
-            double percentNotMemorized = Math.Max(0.0, 5 + memorizationTax) / 5;
+            // Would be negative for 1 or 2 objects
+            double percentNotMemorized = Math.Max(0.0, 6 + memorizationTax) / 6;
             double adjustedDensityMultiplier = (densityMultiplier + 1) * percentNotMemorized;
             if (mods.Any(m => m is OsuModHidden))
             {
