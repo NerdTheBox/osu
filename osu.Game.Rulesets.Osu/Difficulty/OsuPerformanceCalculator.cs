@@ -269,9 +269,9 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             speedValue *= effectiveAccuracy * effectiveAccuracy;
 
             /*// The higher it is, the less cleanly the map was played relative to the difficulty
-            double inaccuracyCoefficient = speedDifficulty * (double)speedDeviation / 2;
+            double inaccuracyCoefficient = speedDifficulty * (double)speedDeviation;
             // Nerf speed difficulty accordingly
-            double speedNerf = 1 + (DiffUtils.Pow(1.1, inaccuracyCoefficient) / 20);
+            double speedNerf = 1 + (DiffUtils.Pow(1.05, inaccuracyCoefficient) / 20);
             speedValue *= 1.3 / speedNerf;*/
 
             return speedValue;
@@ -286,7 +286,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             int amountHitObjectsWithAccuracy = attributes.HitCircleCount;
             if (!usingClassicSliderAccuracy || usingScoreV2)
                 amountHitObjectsWithAccuracy += attributes.SliderCount;
-            // TODO: remove sliderend drops?
+
             int nonGreats = countOk + countMeh + countMiss;
             if (nonGreats >= amountHitObjectsWithAccuracy)
             {
@@ -341,7 +341,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             double alternatingnessPower = OsuDifficultyHitObject.ALTERNATINGNESS_POWER;
             double rhythmnessPower = OsuDifficultyHitObject.RHYTHMNESS_POWER;
 
-            // Nudges acc pp upwards if AR is low
+            // Acc pp is scaled by approach rate since lower ARs make it harder to judge rhythm, so we buff rhythmnessPower accordingly
             // TODO: blinds exists for some reason
             double approachRateInMs;
             if (approachRate > 5) 
@@ -350,20 +350,21 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             } else {
                 approachRateInMs = 1800 - (120 * approachRate);
             }
-            // TODO: yeag
-            double densityMultiplier = Math.Max(approachRateInMs, 300) / 300;
-            densityMultiplier = Math.Log(densityMultiplier, 2);
-            // Rhythms are easier on short maps because you're more able to memorize the tricky parts, so we slightly nerf rhythmness depending on length
+            double readingMultiplier = Math.Max(approachRateInMs, 300) / 300;
+            readingMultiplier = Math.Log(readingMultiplier, 2);
+
+            // On short maps you're more able to memorize the tricky parts, so we nerf the reading bonus depending on length
             double memorizationTax = (double)amountHitObjectsWithAccuracy / (1000 + amountHitObjectsWithAccuracy);
             memorizationTax = Math.Log(memorizationTax);
-            // Would be negative for 1 or 2 objects
+            // Floored to zero since this would be negative for less than 3 objects
             double percentNotMemorized = Math.Max(0.0, 6 + memorizationTax) / 6;
-            double adjustedDensityMultiplier = (densityMultiplier + 1) * percentNotMemorized;
+
+            double adjustedReadingMultiplier = (readingMultiplier + 1) * percentNotMemorized;
             if (mods.Any(m => m is OsuModHidden))
             {
-                adjustedDensityMultiplier *= 1.3;
+                adjustedReadingMultiplier *= 1.3;
             }
-            rhythmnessPower += (adjustedDensityMultiplier / 8) - 0.15;
+            rhythmnessPower += (adjustedReadingMultiplier / 8) - 0.15;
             
             // 0.02 buffer because often notes get 1.01 rhythmness from the bpm not lining up into milliseconds which pushes alternated notes into instead being counted as a third of a rhythm note
             double alternatingnessMultiplier = 1 + alternatingnessPower + 0.02;
@@ -404,10 +405,11 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             }
             estimatedUnstableRate = ((lowerBound + upperBound) / 2);
 
-            estimatedUnstableRate /= 1 + (densityMultiplier / 30);
+            // Another buff just flatly based on AR because low AR does make accuracy a bit harder even when it's just a metronome
+            estimatedUnstableRate /= 1 + (readingMultiplier / 30);
 
             // Convert that to accuracy pp
-            double magicScalingConstant = 47300000.0;
+            double magicScalingConstant = 46500000.0;
             double accuracyValue = magicScalingConstant / DiffUtils.Pow(estimatedUnstableRate, 3);
             return accuracyValue;
         }

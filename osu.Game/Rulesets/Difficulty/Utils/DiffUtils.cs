@@ -85,7 +85,7 @@ namespace osu.Game.Rulesets.Difficulty.Utils
         /// <param name="successes">Maximum number of successes</param>
         /// <param name="trials">Number of trials</param>
         /// <param name="probSuccess">Probability of each trial being a success</param>
-        /// <returns>The log of the cumulative probability of seeing exactly "successes" successes</returns>
+        /// <returns>The log of the probability of seeing exactly "successes" successes</returns>
         public static double LogBinomialDist(int successes, int trials, double probSuccess) 
         {
             if (successes < 0) return 0.0;
@@ -93,7 +93,6 @@ namespace osu.Game.Rulesets.Difficulty.Utils
             if (probSuccess < 0.0) return 0.0;
             if (probSuccess > 1.0) return 0.0;
 
-            // Use logs to avoid imprecision
             double logCombinations = 0.0;
             int minEvent = Math.Min(successes, trials - successes); // Take advantage of symmetry
             for (int i = 1; i <= minEvent; i++)
