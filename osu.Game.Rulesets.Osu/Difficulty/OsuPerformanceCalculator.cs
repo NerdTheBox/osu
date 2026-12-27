@@ -329,8 +329,6 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             double stdevsToNonGreat = DiffUtils.ErfcInv(probabilityHitNonGreat) * DiffUtils.SQRT2;
             // Convert that to UR
             double estimatedUnstableRate = (greatHitWindow * 10) / stdevsToNonGreat;
-            Console.WriteLine();
-            Console.WriteLine(estimatedUnstableRate);
 
             // PHASE 2 begins: accounting for rhythm
             double expectedNonGreats = probabilityHitNonGreat * amountHitObjectsWithAccuracy;
@@ -355,20 +353,17 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             // TODO: yeag
             double densityMultiplier = Math.Max(approachRateInMs, 300) / 300;
             densityMultiplier = Math.Log(densityMultiplier, 2);
-            Console.WriteLine(densityMultiplier);
             // Rhythms are easier on short maps because you're more able to memorize the tricky parts, so we slightly nerf rhythmness depending on length
             double memorizationTax = (double)amountHitObjectsWithAccuracy / (1000 + amountHitObjectsWithAccuracy);
-            // Returns 0 for anything below 19 objects
-            double percentNotMemorized = Math.Max(0.0, 4 + memorizationTax) / 4;
-            Console.WriteLine(percentNotMemorized);
-            double adjustedDensityMultiplier = densityMultiplier * percentNotMemorized;
+            memorizationTax = Math.Log(memorizationTax);
+            // Returns 0 for anything below 7 objects
+            double percentNotMemorized = Math.Max(0.0, 5 + memorizationTax) / 5;
+            double adjustedDensityMultiplier = (densityMultiplier + 1) * percentNotMemorized;
             if (mods.Any(m => m is OsuModHidden))
             {
-                adjustedDensityMultiplier *= 1.5;
+                adjustedDensityMultiplier *= 1.3;
             }
-            Console.WriteLine(adjustedDensityMultiplier);
-            rhythmnessPower += (adjustedDensityMultiplier / 12.5) - 0.05;
-            Console.WriteLine(rhythmnessPower);
+            rhythmnessPower += (adjustedDensityMultiplier / 8) - 0.15;
             
             // 0.02 buffer because often notes get 1.01 rhythmness from the bpm not lining up into milliseconds which pushes alternated notes into instead being counted as a third of a rhythm note
             double alternatingnessMultiplier = 1 + alternatingnessPower + 0.02;
@@ -408,12 +403,8 @@ namespace osu.Game.Rulesets.Osu.Difficulty
                 }
             }
             estimatedUnstableRate = ((lowerBound + upperBound) / 2);
-            Console.WriteLine(estimatedUnstableRate);
 
             estimatedUnstableRate /= 1 + (densityMultiplier / 30);
-            Console.WriteLine(densityMultiplier);
-            Console.WriteLine(adjustedDensityMultiplier);
-            Console.WriteLine(estimatedUnstableRate);
 
             // Convert that to accuracy pp
             double magicScalingConstant = 47300000.0;
