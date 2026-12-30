@@ -23,24 +23,54 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Evaluators
             var currObj = (OsuDifficultyHitObject)current;
             var nextObj = (OsuDifficultyHitObject?)current.Next();
 
-            double velocity = Math.Max(1, currObj.JumpDistance / currObj.AdjustedDeltaTime); // Only allow velocity to buff
+            // some diffspikes for reference: quaver EZHD gets up to like 3.something, quaver NM gets up to like 4.something
+            // make your wish NM gets up to like a bit over 2
+            double velocity = (1 + currObj.JumpDistance / currObj.AdjustedDeltaTime) / 2; // Only allow velocity to buff
 
+            // The density of objects when the currObj needs to be clicked. 
+            // Order of magnitude check: peaks at 9.something in ruffest ezhdht and in new moon illusion
+            // peaks at 18.something in heat abnormal HD
             double currentVisibleObjectDensity = retrieveCurrentVisibleObjectDensity(currObj);
+            // The density of past objects, but also scaled by distance in a weird way
+            // Order of magnitude check: peaks at 5.something in ruffest ezhdht and new moon illusion
+            // peaks at 8.something in heat abnormal HD
             double pastObjectDifficultyInfluence = getPastObjectDifficultyInfluence(currObj);
 
+            // Something or other about scaling based off of angle repetition, clamped between 0.2 and 1
             double constantAngleNerfFactor = getConstantAngleNerfFactor(currObj);
 
+            // Rescales currentVisibleObjectDensity so pastObject is generally stronger and then its basically 
+            // ~(pastObjectDifficultyInfluence + currentVisibleObjectDensity)^(2/3) also scaled by angle thing and velocity thing
             double noteDensityDifficulty = calculateDensityDifficulty(nextObj, velocity, constantAngleNerfFactor, pastObjectDifficultyInfluence, currentVisibleObjectDensity);
             noteDensityDifficulty *= highBpmBonus(currObj.AdjustedDeltaTime);
 
+            // Scales flatly by AR and also by currentVisibleObjectDensity (without scaling!) and pastObjectDifficultyInfluence and also angle/velocity thing
             double hiddenDifficulty = hidden
                 ? calculateHiddenDifficulty(currObj, pastObjectDifficultyInfluence, currentVisibleObjectDensity, velocity, constantAngleNerfFactor)
                 : 0;
             hiddenDifficulty *= highBpmBonus(currObj.AdjustedDeltaTime);
 
+            // high AR pp whatever i dont care for right now
             double preemptDifficulty = calculatePreemptDifficulty(currObj, constantAngleNerfFactor, currObj.Preempt);
 
+            // IN SUMMARY: master reading pp takes the density of past objects (scaled weirdly) and the density of future objects
+            // It also calculates an angle thing which does something or other and a velocity thing which buffs jumps
+            // It scales noteDensityDifficulty and hiddenDifficulty by all that stuff and norms them together and pp happens
+
             double readingDifficulty = DiffUtils.Norm(1.5, preemptDifficulty, hiddenDifficulty, noteDensityDifficulty);
+
+            /*if (currentVisibleObjectDensity > 12 || pastObjectDifficultyInfluence > 4) {
+            Console.WriteLine("Hello i am object at start time");
+            Console.WriteLine(currObj.StartTime);
+            Console.WriteLine("And here are my values");
+            Console.WriteLine(currentVisibleObjectDensity);
+            Console.WriteLine(pastObjectDifficultyInfluence);
+            /*Console.WriteLine(preemptDifficulty);
+            Console.WriteLine(hiddenDifficulty);
+            Console.WriteLine(noteDensityDifficulty);
+            Console.WriteLine(rhythmDifficulty);
+            Console.WriteLine(highBpmBonus(currObj.AdjustedDeltaTime));*/
+            //}
 
             return readingDifficulty;
         }
@@ -58,7 +88,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Evaluators
                                                          double pastObjectDifficultyInfluence, double currentVisibleObjectDensity)
         {
             const double density_multiplier = 2.4;
-            const double density_difficulty_base = 2.5;
+            // const double density_difficulty_base = 2.5;
 
             // Consider future densities too because it can make the path the cursor takes less clear
             double futureObjectDifficultyInfluence = Math.Sqrt(currentVisibleObjectDensity);
@@ -73,7 +103,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Evaluators
             double noteDensityDifficulty = DiffUtils.Pow(pastObjectDifficultyInfluence + futureObjectDifficultyInfluence, 1.7) * 0.4 * constantAngleNerfFactor * velocity;
 
             // Award only denser than average maps.
-            noteDensityDifficulty = Math.Max(0, noteDensityDifficulty - density_difficulty_base);
+            // noteDensityDifficulty = Math.Max(0, noteDensityDifficulty - density_difficulty_base);
 
             // Apply a soft cap to general density reading to account for partial memorization
             noteDensityDifficulty = DiffUtils.Pow(noteDensityDifficulty, 0.45) * density_multiplier;
@@ -160,8 +190,9 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Evaluators
                 // Account less for objects close to the max reading window
                 double timeBetweenCurrAndLoopObj = currObj.StartTime - loopObj.StartTime;
                 double timeNerfFactor = getTimeNerfFactor(timeBetweenCurrAndLoopObj);
+                double normalizedRhythm = 0.5 + ((loopObj.Rhythmness - 1) / OsuDifficultyHitObject.RHYTHMNESS_POWER);
 
-                loopDifficulty *= timeNerfFactor;
+                loopDifficulty *= timeNerfFactor * normalizedRhythm * 2;
                 pastObjectDifficultyInfluence += loopDifficulty;
             }
 
@@ -189,6 +220,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Evaluators
         {
             double visibleObjectCount = 0;
 
+            var prevObject = current;
             var hitObject = (OsuDifficultyHitObject?)current.Next();
 
             while (hitObject != null)
@@ -200,8 +232,17 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Evaluators
                 double timeBetweenCurrAndLoopObj = hitObject.StartTime - current.StartTime;
                 double timeNerfFactor = getTimeNerfFactor(timeBetweenCurrAndLoopObj);
 
-                visibleObjectCount += hitObject.OpacityAt(current.BaseObject.StartTime, false) * timeNerfFactor;
+                // Consider the "information density" of the map. The more spaced it is, and the more inconsistent the spacing, the more you have to process.
+                double adjustedJumpDistance = hitObject.JumpDistance;
+                adjustedJumpDistance = adjustedJumpDistance + Math.Abs(hitObject.JumpDistance - prevObject.JumpDistance);
+                double hitObjectDistanceFactor =  Math.Log(1 + adjustedJumpDistance) / 5;
 
+                // Rhythm changes are also a lot of information to process
+                double normalizedRhythm = 0.5 + ((hitObject.Rhythmness - 1) / OsuDifficultyHitObject.RHYTHMNESS_POWER);
+
+                visibleObjectCount += hitObject.OpacityAt(current.BaseObject.StartTime, false) * timeNerfFactor * hitObjectDistanceFactor * normalizedRhythm * 2;
+
+                prevObject = hitObject;
                 hitObject = (OsuDifficultyHitObject?)hitObject.Next();
             }
 

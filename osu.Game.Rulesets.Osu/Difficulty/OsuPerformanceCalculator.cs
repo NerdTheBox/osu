@@ -23,7 +23,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty
 {
     public class OsuPerformanceCalculator : PerformanceCalculator
     {
-        public const double PERFORMANCE_BASE_MULTIPLIER = 1.12; // This is being adjusted to keep the final pp value scaled around what it used to be when changing things.
+        public const double PERFORMANCE_BASE_MULTIPLIER = 1; // This is being adjusted to keep the final pp value scaled around what it used to be when changing things.
         public const double PERFORMANCE_NORM_EXPONENT = 1.1;
 
         private bool usingClassicSliderAccuracy;
@@ -165,7 +165,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty
             double totalValue = DiffUtils.Norm(PERFORMANCE_NORM_EXPONENT, aimValue, speedValue, accuracyValue, cognitionValue) * multiplier;
 
             // Stat acc makes acc pp scale more sharply, which tends to nuke low end and buff high end, so I threw this silly thing in to bring values closer to expectations
-            totalValue = DiffUtils.Pow(totalValue, 0.97) * 1.23;
+            // totalValue = DiffUtils.Pow(totalValue, 0.97) * 1.23;
 
             return new OsuPerformanceAttributes
             {

@@ -151,6 +151,7 @@ namespace osu.Game.Rulesets.Osu.Difficulty.Preprocessing
 
             computeSliderCursorPosition(clockRate);
             setDistances();
+            computeRhythmnessAndAlternatingness();
         }
 
         public double OpacityAt(double time, bool hidden)
